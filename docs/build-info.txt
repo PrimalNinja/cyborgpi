@@ -1,0 +1,88 @@
+Cyborg Pi - build info
+======================
+
+Build number: YYYYMMDD-N
+  YYYYMMDD is the date the archive was built, Australia/Sydney local time (the
+  maintainer's day). N starts at 1 each day and is incremented by 1 on EVERY build,
+  whether or not that build was taken (applied). The number counts builds, not releases.
+
+Maintaining this file
+  - On every build, add a NEW entry at the TOP of the history below (newest first).
+  - The entry heading is the build number: today's date, with N one higher than
+    the highest N already used for today (1 if today has no entry yet).
+  - Under the heading, list that build's changes as dot points.
+  - Do not edit or delete older entries - they are the history.
+
+Packaging rule (what goes in the archive)
+  - Top folder: cyborg-pi.
+  - INCLUDE everything: cosd.js, proto.js, cosctl.js, cplink-bridge.c, run.sh, svc/, web/, test/,
+    ntck/, platforms/, clients/ (with their build/, bin/, dsk/, _old/ and docs/), docs/.
+  - 3p/ (Node.js, Votrax) is kept beside cyborg-pi, not inside it, and is not in the archive.
+  - EXCLUDE only scratch: any __pycache__/ and the VCS .git/.
+  - When in doubt, keep it. Dropping a tracked file is the error to avoid.
+
+History (newest first)
+======================
+
+20261203-2
+----------
+The design written down (docs/model.md), the documents brought into line with it, and CAT of a
+PI: folder made to work.
+- docs/model.md (new): what a client sees on the Pi - a game's assets (pi:<gamename>/<file>, sprite
+  files in its R and S folders), storage (the same tree, used as a filesystem), dumb devices
+  (graphics:<vdp> and the like: a stream in, nothing kept), the Pi's shell (apart from all of it);
+  one command line for the stateful commands; PI: as a virtual root (a path cannot leave it, nothing
+  inside it is policed, names are documented not checked); and where the code stands against it.
+- svc/store.js: LIST folder/ fmt=cpc - the folder's own entries as 16-byte records (11 characters
+  the name as 8 + 3, 4 bytes the size, a flag byte, #10 a folder), in parts that hold whole records.
+  cyborgpi's ROM and NTC's PISHELL have always asked for this; the store only had the text listing,
+  so a CAT listed nothing. The text LIST is unchanged.
+- test/run.js: 5 checks for it (71 now). clients/unidos/test/streamer_test.py: 36 of 36 (its two
+  CAT checks failed before). NTC's PISHELL lists its entries.
+- The name: the UniDOS node is cyborgpi (it was called Streamer) in README.md, INSTRUCTIONS.md,
+  docs/ and clients/unidos's README, documents and example remarks. NOT renamed: the files
+  src/streamer.asm, test/streamer_test.py, docs/streamer.md, docs/streamer-rom.md; the device
+  STREAMER:; remarks inside the source files.
+- INSTRUCTIONS.md: |DRIVE lists GRAPHICS, STREAMER, SPEECH, MUSIC and PI (it listed the old
+  per-VDP devices); section 5 (assets) rewritten for pi:<gamename>/; the stale "STORE: device to
+  come" and the line about real UniDOS taken out.
+- docs/cyborgos-pi.md: the store's fmt=cpc listing; a pointer to model.md. docs/cyborgos-vdp.md: a
+  note at the top that it describes the older vdp.js in this archive.
+- clients/unidos: docs/streamer.md (how the devices fit the design), docs/streamer-rom.md and
+  docs/pi-bridge.md (CAT works; what is not there), docs/TODO.md (the design's open items: the
+  drives, sound as a dumb device, a copy done on the Pi, the shell as a device, the drive names
+  listed). examples/MUSIC.BAS: the file is pi:terrastr/title.mp3 and PLAY TERRASTR/TITLE.MP3 (it
+  was GAMES/TERRASTR/...). examples/VDPDEMO.BAS: the remark naming GRAPHICS/V9990/PATTERNS replaced.
+- The ROM is unchanged (the source was not touched).
+- STILL NOT in this archive: the svc/vdp.js that has opcodes 10-1F and after.
+
+20261203-1
+----------
+The first build of Cyborg Pi as a project of its own. It was CyborgOS's pi/ folder (last there in
+CyborgOS 20261127-2), with the clients that were in BASIC5 (Streamer) and on their own (the NTC PI
+DEMOS) under clients/. The services, the protocol and the bridge are as they were: no service
+changed.
+- web/vdu.js and web/vdu.css added: RVDU's renderer for mode=cpc displays, copies of CyborgOS's
+  tools/vdu/vdu.js and vdu.css as they are in CyborgOS today. svc/vdu.js serves them from web/. It
+  looked in ../../tools/vdu, a folder of CyborgOS's that is not beside cyborg-pi, so a mode=cpc
+  display had no renderer. mode=hd and VDP displays never needed them.
+- test/run.js: two checks added (vdu.js and vdu.css served). 66 checks now.
+- The ROM clients/unidos builds is cyborgpi.rom (it was streamer.rom): the output line in
+  src/streamer.asm, build.bat, the test and the documents. The same 16,384 bytes as before.
+- docs/ is new: cyborgos-pi.md (the protocol) and cyborgos-vdp.md (the VDP) moved here from
+  CyborgOS's docs/, their paths now this project's; build-info.txt; ANALYSIS.LOG.
+- LICENSE added (MIT, as CyborgOS's).
+- README.md: what Cyborg Pi is (not tied to one machine: a CPC, a ZX Spectrum Next, the Pi itself or
+  a PC, other machines in platforms/), clients/, docs/, and every path as it is now.
+  INSTRUCTIONS.md: the paths, the ROM's name and place, the test counts (66, 29, 36).
+- clients/unidos: README.md says where it is now; test/streamer_test.py starts this Cyborg Pi's
+  cosd by default (it looked for ../cyborgos/pi); the sprite test's command line corrected
+  (b5run.py is BASIC5's).
+- clients/ntc/examples: tools/build.js and tools/pirun.py look for NTC in ntc beside cyborg-pi and
+  for cosd in this Cyborg Pi by default (they looked for ../NTC and ../CYBORGOS/pi); the READMEs
+  say Cyborg Pi where they said CyborgOS's pi/ folder.
+- platforms/README.md: the CPC's client is clients/unidos.
+- NOT in this build: svc/vdp.js and test/vdp.js are the ones from CyborgOS 20261127-2. They have no
+  opcodes 10-1F (HITBOX, USE ... ANIMATE, BACK, AUTO, TOUCH, SPEED), which clients/unidos sends and
+  its SPRITES example uses. The vdp.js that has them was not in the archives this build was made
+  from.
