@@ -8,14 +8,15 @@ What a client sees on the Pi, and how the devices here fit it: ../../docs/model.
 
 The node ROM that gives Locomotive BASIC (1.1 or BASIC5, and any CPC program) the Pi's services
 as UniDOS devices, written to and read from like files: GRAPHICS: (the display's configuration),
-STREAMER: (the VDP's commands and events), SPEECH: and MUSIC: (live endpoints) and PI: (the Pi's
-store as files).
+STREAMER: (the VDP's commands and events), SPEECH:, MUSIC: and ZOSCII: (live endpoints) and PI:
+(the Pi's store as files).
 
 - src/       the node's source (Z80, sjasmplus)
 - build/     build.bat and the ROM output (cyborgpi.rom)
 - docs/      streamer.md (how to use it), streamer-rom.md (what the ROM holds), pi-bridge.md,
              ANALYSIS.LOG, ref/ (UniDOS, UniDOS Albireo, UniDOS M4)
-- examples/  VDPDEMO (a bouncing sprite), SPRITES (sprite files: USE, HITS, ANIMATE), SPEAK, MUSIC
+- examples/  VDPDEMO (a bouncing sprite), SPRITES (sprite files: USE, HITS, ANIMATE), SPEAK, MUSIC,
+             ZOSCII (a message encoded and restored on the Pi)
 - tools/     mkspr.js: a .SPR sprite file (the Pi VDP's form) from a PNG sheet
 - test/      streamer_test.py (the node against a live cosd on a Z80 core); sprites/ (BASIC 1.1
              + UniDOS + the ROM in the Caprice32 core with a cosd: e2e.tst)

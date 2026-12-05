@@ -22,6 +22,8 @@ works: `|COPY,"balls.cfg","graphics:balls.cfg"`. (UniDOS needs a name: a copy to
               the Pi), then the bytes: allophones to a card, or SC-01 phonemes to the Pi.
    MUSIC:     a live endpoint: 80 OPEN "audio" first, then a line a request to the Pi's audio
               service (PLAY tag, STOP, VOL n, STATUS); read: the answers.
+   ZOSCII:    the same for the Pi's zoscii service (80 OPEN "zoscii" first; Cyborg Pi's
+              docs/zoscii.md): BASIC5's KEY commands use it, and MUSIC: keeps its own channel.
    PI:path    the Pi's tagged store as files (SAVE, LOAD, CAT, OPENOUT, OPENIN, |COPY); a folder
               is a tag's /. LOAD"pi:" makes it the current drive.
 ```
@@ -125,4 +127,4 @@ the first frame.
 ## Build and install
 
 build/build.bat (sjasmplus) makes build/cyborgpi.rom, 16K. Put it in a ROM slot as any UniDOS
-node; |DRIVE lists GRAPHICS, STREAMER, SPEECH, MUSIC and PI.
+node; |DRIVE lists GRAPHICS, STREAMER, SPEECH, MUSIC, ZOSCII and PI.

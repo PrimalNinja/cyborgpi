@@ -24,6 +24,8 @@
 ;                       service, after 80 OPEN "audio"; read: the answers;
 ;                       MUSIC:MP3/, 8BIT/, 4BIT/, SID/, AY38912/ ... the
 ;                       music installed by type (PLAY MUSIC/MP3/TITLE.MP3)
+;   ZOSCII:             a live endpoint as MUSIC: is, for the Pi's zoscii service
+;                       (80 OPEN "zoscii"): BASIC5's KEY commands write and read it
 ;   PI:path             the Pi's tagged store as files (was STORE:): SAVE /
 ;                       LOAD / CAT / OPENOUT / OPENIN; a folder is a tag's /
 ; The node's opcodes, in what's written to STREAMER:, SPEECH: or MUSIC:
@@ -162,23 +164,51 @@ W_GetDesc	call Enter
 W_GetFreeSpace	call Enter
 		call Node_GetFreeSpace
 		jp Leave
-W_InOpen	call Enter
+W_InOpen	call Enter		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED
+		push hl
+		push de
+		push bc
 		call Node_InOpen
+		pop bc
+		pop de
+		pop hl
 		jp Leave
-W_InRead	call Enter
+W_InRead	call Enter		; (UniDOS: only AF and DE changed - it adds what it holds in BC to the count)	; <--- CHANGED
+		push hl
+		push bc
 		call Node_InRead
+		pop bc
+		pop hl
 		jp Leave
-W_InClose	call Enter
+W_InClose	call Enter		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED
+		push hl
+		push de
+		push bc
 		call Node_InClose
+		pop bc
+		pop de
+		pop hl
 		jp Leave
-W_OutOpen	call Enter
+W_OutOpen	call Enter		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED
+		push hl
+		push de
+		push bc
 		call Node_OutOpen
+		pop bc
+		pop de
+		pop hl
 		jp Leave
 W_OutWrite	call Enter
 		call Node_OutWrite
 		jp Leave
-W_OutClose	call Enter
+W_OutClose	call Enter		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED
+		push hl
+		push de
+		push bc
 		call Node_OutClose
+		pop bc
+		pop de
+		pop hl
 		jp Leave
 W_Examine	call Enter		; (UniDOS: only AF changed - it tests HL after, 0: a folder listed)
 		push hl
@@ -292,14 +322,18 @@ Devices		db "GRAPHIC", "S" + #80, 0, 0
 		db "STREAME", "R" + #80, 0, 4
 		db "STREAMER", 0
 		dw FilesNone, FoldersNone
+		db "ZOSCI", "I" + #80, 0, 5	; <--- NEW
+		db "ZOSCII", 0			; <--- NEW
+		dw FilesNone, FoldersNone	; <--- NEW
 		db 0
-NDEV		equ 5
+NDEV		equ 6				; <--- CHANGED (was 5)
 ; each device's description (GetDesc), in device order; SPEECH's own when there's no link
 DevDesc		db "Pi graphics (VDP", ")" + #80
 		db "Speech: local or the P", "i" + #80
 		db "Pi musi", "c" + #80
 		db "Pi file", "s" + #80
 		db "Streamer contro", "l" + #80
+		db "Pi ZOSCI", "I" + #80	; <--- NEW
 DescNoLink	db "Speech: SSA-1 / DK'tronic", "s" + #80
 ; kinds: 1 the device itself (written: its stream; read: its events), 10 a store file (PUT in
 ; parts; GET on read), 12 GRAPHICS:'s configuration
@@ -1305,6 +1339,8 @@ ow_top		ld a, d
 		ld a, (w_dev)
 		cp 2
 		jp z, ow_line		; MUSIC: a line a request
+		cp 5			; <--- NEW
+		jp z, ow_line		; ZOSCII: the same (80 OPEN zoscii first)	; <--- NEW
 		cp 1
 		jr nz, ow_cmd		; GRAPHICS: the VDP stream
 		ld a, (w_tgt)		; SPEECH: by its target
@@ -1509,6 +1545,9 @@ sp_2		call FrameEnd
 ow_patterns	ld a, d
 		or e
 		jp z, ow_done
+		ld a, (w_file)		; a store file's bytes are data, every one (&84 too)	; <--- NEW
+		cp 10			; <--- NEW
+		jr z, ow_pchunk		; <--- NEW
 		ld a, (hl)
 		cp #84			; 84 END: the last part now
 		jr nz, ow_pchunk

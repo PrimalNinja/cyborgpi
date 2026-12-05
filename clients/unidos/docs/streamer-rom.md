@@ -18,6 +18,7 @@ marked "tested".
    SPEECH:    85 TARGET n, then allophones to the SSA-1 (&FBEE) or              yes (ports simulated;
               dk'tronics (&FBFE) card, or SC-01 phonemes to the Pi's votrax     the Pi live)
    MUSIC:     80 OPEN audio, then a line a request; read: the answers           yes
+   ZOSCII:    80 OPEN zoscii, then a line a request; read: the answers          yes (BASIC5's tests)
    PI:path    the Pi's store as files: SAVE, LOAD, CAT, OPENOUT, OPENIN,        yes
               |COPY; LOAD"pi:" makes it the current drive
 ```

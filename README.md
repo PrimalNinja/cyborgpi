@@ -17,7 +17,7 @@ What a client sees - game assets, storage, dumb devices and the Pi's shell, kept
 [docs/model.md](docs/model.md). Read that first.
 
 The services a client asks for over its link to the Pi: STORE (tagged
-data kept on the Pi), DISK (Pi volumes as drives, with random access), RUN (a command, its output back), TERM (the CPC as the Pi's terminal), MATH
+data kept on the Pi), DISK (Pi volumes as drives, with random access), RUN (a command, its output back), TERM (the CPC as the Pi's terminal), ZOSCII (a scheme over a file, the keys, Diffie-Hellman: docs/zoscii.md), MATH
 (a coprocessor), MIND (the generative model, natively), FLOAT (the coprocessor behind NTC's Float class), VDU (a full HD virtual display on the Pi's HDMI), VDP (the HDMI as a video chip: sprites, tiles, a bitmap layer), AUDIO. The protocol:
 [docs/cyborgos-pi.md](docs/cyborgos-pi.md); the VDP: [docs/cyborgos-vdp.md](docs/cyborgos-vdp.md).
 

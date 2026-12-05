@@ -24,6 +24,55 @@ Packaging rule (what goes in the archive)
 History (newest first)
 ======================
 
+20261206-1
+  - microBRICS2 (svc/lib/zoscii.js, the t step): the position header is now one 16-bit address into
+    the key file's first 64K - the byte there is the position - as BRICS2's is; it was two 1-byte
+    nibble addresses into the first 128 bytes. So a key of 256 bytes up to 64K supplies it. The blocks
+    after it are as they were: 1-byte addresses, nibbles, a 256-byte ROM at the position.
+  - A small key may hold no byte of the position drawn (a 256-byte key lacks about a third of the
+    values): the encoder then takes the next position in its range that the key does hold.
+  - Files made with the t step before this build don't restore with it, and the other way round.
+    svc/lib/zoscii.js is no longer jsconnect's file unchanged: jsconnect needs the same change.
+  - test/zoscii.js: 35 checks (1 new). docs/zoscii.md says the above.
+
+20261205-2
+  - cyborgpi (clients/unidos): three faults in what it hands back to UniDOS, fixed. (1) A file written
+    to PI: with OPENOUT / PRINT #9 had its first byte wrong (&AB for "M"): UniDOS keeps the character
+    in B while it opens the file, and the node's open changed B. The opens and closes now change only
+    AF, as UniDOS's node rules say. (2) A file read from PI: by characters (OPENIN, LINE INPUT) came
+    back empty, or short: UniDOS adds the first record it holds (in BC) to the count the node's read
+    gives, and the read changed BC. It keeps BC and HL now. (3) A byte &84 at the start of a write
+    to a PI: file was taken as the node's END opcode and dropped: a store file's bytes are all data now.
+  - cyborgpi: a new device, ZOSCII: - a line a request to the Pi's zoscii service, as MUSIC: is to
+    audio, with a channel of its own (BASIC5's KEY commands use it; MUSIC: is left alone).
+  - svc/zoscii.js: SIZE tag (a file's length); PEER SET / GET (an address's swap key: the key the
+    Diffie-Hellman with it made, noted in PEERS/address), PEER SEAL / OPEN (a key encoded with
+    microBRICS2 under that swap key to send, and restored from what was received).
+  - test/zoscii.js: 34 checks (5 new). clients/unidos/examples/ZOSCII.BAS uses ZOSCII:.
+  - docs/zoscii.md, clients/unidos/docs/streamer.md and streamer-rom.md say the above.
+
+20261205-1
+----------
+A ZOSCII service: the Pi runs a scheme over a file, holds the keys and does the Diffie-Hellman
+powers; it sends nothing anywhere (the machine's own network does the sending).
+- svc/zoscii.js (new): CHAIN / RESTORE scheme in out key ... (a scheme: letters H Z z U u B b T t,
+  a step each, left to right; the files and keys in the machine's own store, a key's bare name in
+  KEYS/), KEYS (the list), WIPE key (overwritten, then removed), DH NEW n tag / DH DONE key tag
+  (RFC 3526 group 14, g = 2, 256-bit private values that never leave the Pi, the n secrets XORed
+  into a 256-byte key, as jsconnect). docs/zoscii.md (new) has the whole of it.
+- svc/lib/zoscii.js (new): jsconnect's zoscii.js, unchanged (BRICS, microBRICS, BRICS2,
+  microBRICS2, the rolling hash). ZOSCII, microZOSCII, UNSIGNAL and microUNSIGNAL are written in
+  svc/zoscii.js to the specifications, with the same ROM rules.
+- cosd.js: the service added to the list.
+- test/zoscii.js (new): 29 checks on two machines (a store each): the exchange, a 70000-byte key
+  sent under the exchanged file, a message through every letter and five chains, the same message
+  twice not the same bytes, a changed byte / the wrong key / a bad name refused, KEYS, WIPE.
+  test/run.js: 71 of 71 still.
+- clients/unidos/examples/ZOSCII.BAS (new): the service driven from BASIC through cyborgpi (the
+  MUSIC: device's channel opened to "zoscii", a line a request). Run on BASIC5 with UniDOS and
+  cyborgpi.rom against cosd: a message encoded with "HtT", restored the same, the wrong key
+  refused, a key wiped.
+
 20261203-2
 ----------
 The design written down (docs/model.md), the documents brought into line with it, and CAT of a
