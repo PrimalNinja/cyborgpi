@@ -24,6 +24,17 @@ Packaging rule (what goes in the archive)
 History (newest first)
 ======================
 
+20261206-2
+  - microBRICS2 brought to spec version 4.0 (svc/lib/zoscii.js: jsconnect's code): the position
+    header is two 1-byte addresses again (the 16-bit one of 20261206-1 is gone); the positioned ROM
+    is up to 32K of the key; each block's offset is 16 bits (four addresses), so the file header
+    is 8 addresses and a block header 6; a decode never refuses. Checked both ways against
+    jsconnect's own zoscii.js. What an earlier build encoded (PEER SEAL, scheme letter t) does not
+    come back as it was with this one.
+  - test/zoscii.js: the microBRICS2 check rewritten for it, and one added (the wrong key decodes
+    to other bytes, never an error): 36 checks.
+  - docs/zoscii.md: the same.
+
 20261206-1
   - microBRICS2 (svc/lib/zoscii.js, the t step): the position header is now one 16-bit address into
     the key file's first 64K - the byte there is the position - as BRICS2's is; it was two 1-byte

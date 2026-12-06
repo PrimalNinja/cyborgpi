@@ -27,7 +27,7 @@
 //                                                                values; the n shared secrets XORed
 //                                                                into KEYS/key (256 bytes)
 // The group is RFC 3526's 2048-bit MODP group 14, g = 2, private values 256 bits (as jsconnect).
-// The codecs are svc/lib/zoscii.js (jsconnect's, with microBRICS2's position header made 16-bit); Z, z, U and u are added here, written
+// The codecs are svc/lib/zoscii.js (jsconnect's; microBRICS2 is spec version 4.0: a 16-bit block offset); Z, z, U and u are added here, written
 // to the specifications with the same ROM rules.
 // (c) 2026 Cyborg Unicorn Pty Ltd - UNINTELLIGENCE SOFTWARE LICENSE
 'use strict';

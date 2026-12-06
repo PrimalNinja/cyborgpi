@@ -9,6 +9,8 @@
 var ZBRICS2_POSITION_HIGH = 90;				// the encoder's range when the step gives none: 10..90 of the way through the key file
 var ZBRICS2_POSITION_LOW = 10;
 var ZBRICS2_POSITION_MAX = 100;				// what the format allows: 0..100
+var ZMBRICS2_OFFSET_TRIES = 64;				// microBRICS2: how many offsets the encoder draws for a block before giving the ROM up	// <--- NEW
+var ZMBRICS2_ROM_BYTES = 32768;				// microBRICS2's positioned ROM: up to 32 KB of the key file = 65,536 nibbles, what a 16-bit block offset reaches	// <--- NEW
 var ZSCHEME_ENCODING_BRICS = 'BRICS';
 var ZSCHEME_ENCODING_BRICS2 = 'BRICS2';
 var ZSCHEME_ENCODING_MICROBRICS = 'MICROBRICS';
@@ -940,12 +942,15 @@ function zmbricsDecode(objRom_a, arrInput_a)
 // ---------------------------------------------------------------------------------------------------------------------
 // BRICS2 and microBRICS2: BRICS / microBRICS against a ROM taken from the key file at a position chosen per message.
 // On the wire: [PH (2 bytes)][an ordinary BRICS or microBRICS encoding]. PH is the position header: dereferenced
-// in the BASE ROM (the key file from its start, or from the scheme's POSITIONS) it gives the position, 0..100; the ROM
-// for everything after PH is the key file at that position (zromAt: 128 KB for BRICS2, 256 bytes for microBRICS2).
+// in the BASE ROM (the key file from its start, or from the scheme's POSITIONS) it gives the position (0..100 from an encoder; a decoder uses whatever it reads); the ROM
+// for everything after PH is the key file at that position (zromAt: 128 KB for BRICS2, 32 KB for microBRICS2).
 // BRICS2: PH is one address, 2 bytes little-endian, into the base ROM's first 64 KB; the byte there is the position.
-// microBRICS2: the same PH as BRICS2 (one 16-bit address into the base ROM's first 64 KB: the byte there is the
-// position), so a key of 256 bytes up to 64 KB supplies it; the blocks after it are microBRICS as before (1-byte
-// addresses, nibbles, a 256-byte ROM at the position).		// <--- CHANGED (was two 1-byte nibble addresses)
+// microBRICS2: PH is two 1-byte addresses into the base ROM's first 256 nibbles, low nibble then high.
+// microBRICS2 (spec version 4): what follows PH is microBRICS with a 16-bit block offset. The positioned ROM is up to
+// 65,536 nibbles; a block's offset is four nibbles (four 1-byte addresses, lowest nibble first) in place of two, so the
+// file header is 8 addresses and a block header 6; the offset is folded onto the sliding window, which for a ROM of 512
+// nibbles or more is its length less 256. Data addresses stay 1 byte, into the 256 nibbles from the block's offset; all
+// header addresses stay in the positioned ROM's first 256 nibbles. A ROM of 512 nibbles behaves as it did.
 // The encoder draws the position at random from its range (the step's RANGE, 10..90 unless it says otherwise - the
 // format allows 0..100) and takes for each address a random place holding the value: a random start, then forward,
 // round the end, until the value is met; back at the start, the ROM has no such value and cannot be used.
@@ -1018,6 +1023,7 @@ function zbrics2Encode(objKey_a, arrInput_a, intLow_a, intHigh_a)
 
 // an address in 0..intLimit_a-1 of the base ROM's nibbles (high nibble of each byte first) whose nibble is
 // intValue_a, from a random start forward; -1 when none
+// <--- CHANGED: microBRICS2 from here to the schemes is spec version 4.0 (16-bit block offset, 2-address PH, a decode never refuses), as jsconnect's zoscii.js
 function zmbrics2Address(arrBase_a, intLimit_a, intValue_a)
 {
 	var intResult = -1;
@@ -1034,23 +1040,218 @@ function zmbrics2Address(arrBase_a, intLimit_a, intValue_a)
 	return intResult;
 }
 
+// a raw 16-bit offset for a block: drawn again (ZMBRICS2_OFFSET_TRIES times at most) until the 256 nibbles it lands on
+// hold every nibble value the block's bytes need - a dull stretch of a real file is stepped over this way
+function zmbrics2BlockOffset(objRom_a, intEffective_a, arrInput_a, intPos_a, intSize_a)
+{
+	var intResult = 0;
+	var intNeeded = 0;
+	var intTry = 0;
+	var intI = 0;
+	var intByte = 0;
+	var blnFound = false;
+
+	for (intI = 0; intI < intSize_a; intI++)
+	{
+		intByte = arrInput_a[intPos_a + intI];
+		intNeeded = intNeeded | (1 << (intByte & 0x0F)) | (1 << ((intByte >> 4) & 0x0F));
+	}
+	for (intTry = 0; !blnFound && (intTry < ZMBRICS2_OFFSET_TRIES); intTry++)
+	{
+		intResult = zrngPick(65536);
+		blnFound = zmbrics2WindowHolds(objRom_a, zmbrics2FoldOffset(intResult, objRom_a.length), intEffective_a, intNeeded);
+	}
+
+	return intResult;
+}
+
+// microBRICS2's body against the positioned ROM. A decode never refuses (see zbricsDecode): every address is used as
+// read, one past the end of the ROM going round it; a block takes the bytes its size says or as many as the input still
+// holds; the walk ends at the block that does not fit. null only when there is no ROM to read.
+function zmbrics2BodyDecode(arrRom_a, arrInput_a)
+{
+	var arrResult = null;
+	var intTotal = arrInput_a.length;
+	var intX = (arrRom_a.length * 2 < 65536) ? (arrRom_a.length * 2) : 65536;
+	var intEff = zmicroEffectiveSize(intX);
+	var intLimit = (intX < 256) ? intX : 256;
+	var arrV = [0, 0, 0, 0, 0, 0, 0, 0];
+	var arrOut = [];
+	var blnMore = false;
+	var intI = 0;
+	var intOffset = 0;
+	var intSize = 0;
+	var intRemaining = 0;
+	var intPos = 0;
+	var intCount = 0;
+	var intAtL = 0;
+	var intAtH = 0;
+
+	if (intX > 0)
+	{
+		if (intTotal >= 8)
+		{
+			for (intI = 0; intI < 8; intI++)
+			{
+				arrV[intI] = zmbrics2Nibble(arrRom_a, arrInput_a[intI] % intLimit);
+			}
+			intOffset = zmbrics2FoldOffset(arrV[0] | (arrV[1] << 4) | (arrV[2] << 8) | (arrV[3] << 12), intX);
+			intSize = arrV[4] | (arrV[5] << 4);
+			intRemaining = intTotal - 8 - arrV[6] - arrV[7];
+			intPos = 8 + arrV[6];
+			blnMore = (intRemaining >= 6);
+		}
+		while (blnMore)
+		{
+			for (intI = 0; intI < 6; intI++)
+			{
+				arrV[intI] = zmbrics2Nibble(arrRom_a, arrInput_a[intPos + intI] % intLimit);
+			}
+			intPos += 6;
+			// the bytes this block takes: what its size says, or what is left before the suffix
+			intCount = Math.min(intSize, (intRemaining - 6) >> 1);
+			for (intI = 0; intI < intCount; intI++)
+			{
+				intAtL = (intOffset + (arrInput_a[intPos] % intEff)) % intX;
+				intAtH = (intOffset + (arrInput_a[intPos + 1] % intEff)) % intX;
+				arrOut.push((zmbrics2Nibble(arrRom_a, intAtH) << 4) | zmbrics2Nibble(arrRom_a, intAtL));
+				intPos += 2;
+			}
+			intRemaining -= 6 + intCount * 2;
+			blnMore = (intCount === intSize) && (intRemaining >= 6);
+			intOffset = zmbrics2FoldOffset(arrV[0] | (arrV[1] << 4) | (arrV[2] << 8) | (arrV[3] << 12), intX);
+			intSize = arrV[4] | (arrV[5] << 4);
+		}
+		arrResult = zbricsFlatten(arrOut);
+	}
+
+	return arrResult;
+}
+
+// microBRICS2's body against the positioned ROM; null when the ROM lacks a value the input or a header needs
+function zmbrics2BodyEncode(arrRom_a, arrInput_a)
+{
+	var arrResult = null;
+	var objRom = zmbrics2RomLoad(arrRom_a);
+	var intX = objRom.length;
+	var intEff = zmicroEffectiveSize(intX);
+	var intLength = arrInput_a.length;
+	var arrSize = [];
+	var arrRaw = [];
+	var arrHeader = [];
+	var arrOut = [];
+	var intPos = 0;
+	var intSize = 0;
+	var intBlockCount = 0;
+	var intB = 0;
+	var intI = 0;
+	var intByte = 0;
+	var intLo = 0;
+	var intHi = 0;
+	var intOffset = 0;
+	var intPrefixLen = 0;
+	var intSuffixLen = 0;
+	var blnOk = (intX > 0);
+
+	while (intPos < intLength)
+	{
+		intSize = 64 + zrngPick(255 - 64 + 1);
+		if (intPos + intSize > intLength)
+		{
+			intSize = intLength - intPos;
+		}
+		arrSize.push(intSize);
+		intPos += intSize;
+	}
+	if (arrSize.length === 0)
+	{
+		arrSize.push(0);
+	}
+	intBlockCount = arrSize.length;
+	arrSize.push(64 + zrngPick(255 - 64 + 1));
+	intPos = 0;
+	for (intB = 0; blnOk && (intB < intBlockCount); intB++)
+	{
+		arrRaw.push(zmbrics2BlockOffset(objRom, intEff, arrInput_a, intPos, arrSize[intB]));
+		intPos += arrSize[intB];
+	}
+	arrRaw.push(zrngPick(65536));
+	intPrefixLen = 10 + zrngPick(6);
+	intSuffixLen = 10 + zrngPick(6);
+
+	if (blnOk)
+	{
+		arrHeader = zmbrics2Header(objRom, arrRaw[0], arrSize[0]);
+		arrHeader.push(zmbrics2GlobalAddress(objRom, intPrefixLen));
+		arrHeader.push(zmbrics2GlobalAddress(objRom, intSuffixLen));
+		for (intI = 0; intI < 8; intI++)
+		{
+			blnOk = blnOk && (arrHeader[intI] >= 0);
+		}
+	}
+	if (blnOk)
+	{
+		for (intI = 0; intI < 8; intI++)
+		{
+			arrOut.push(arrHeader[intI]);
+		}
+		arrOut.push(zrngBytes(intPrefixLen));
+		intPos = 0;
+		for (intB = 0; (intB < intBlockCount) && blnOk; intB++)
+		{
+			arrHeader = zmbrics2Header(objRom, arrRaw[intB + 1], arrSize[intB + 1]);
+			for (intI = 0; intI < 6; intI++)
+			{
+				blnOk = blnOk && (arrHeader[intI] >= 0);
+			}
+			if (blnOk)
+			{
+				for (intI = 0; intI < 6; intI++)
+				{
+					arrOut.push(arrHeader[intI]);
+				}
+				intOffset = zmbrics2FoldOffset(arrRaw[intB], intX);
+				for (intI = 0; (intI < arrSize[intB]) && blnOk; intI++)
+				{
+					intByte = arrInput_a[intPos + intI];
+					intLo = zmbrics2WindowAddress(objRom, intOffset, intEff, intByte & 0x0F);
+					intHi = zmbrics2WindowAddress(objRom, intOffset, intEff, (intByte >> 4) & 0x0F);
+					if ((intLo < 0) || (intHi < 0))
+					{
+						blnOk = false;
+					}
+					else
+					{
+						arrOut.push(intLo, intHi);
+					}
+				}
+				intPos += arrSize[intB];
+			}
+		}
+	}
+	if (blnOk)
+	{
+		arrOut.push(zrngBytes(intSuffixLen));
+		arrResult = zbricsFlatten(arrOut);
+	}
+
+	return arrResult;
+}
+
+// as zbrics2Decode: the position is used as PH gives it; null only when there is no key file or base ROM to read
 function zmbrics2Decode(objKey_a, arrInput_a)
 {
 	var arrResult = null;
-	var intLimit = (objKey_a.base.length < 65536) ? objKey_a.base.length : 65536;	// <--- CHANGED
-	var intAddress = 0;	// <--- NEW
+	var intLimit = (objKey_a.base.length * 2 < 256) ? (objKey_a.base.length * 2) : 256;
 	var intPosition = 0;
 
-	if (arrInput_a.length >= 2)	// <--- CHANGED
+	if ((intLimit > 0) && (objKey_a.file.length > 0))
 	{
-		intAddress = arrInput_a[0] | (arrInput_a[1] << 8);	// <--- NEW
-		if (intAddress < intLimit)	// <--- NEW
+		arrResult = zbytesAlloc(0);
+		if (arrInput_a.length >= 2)
 		{
-			intPosition = objKey_a.base[intAddress];	// <--- CHANGED
-			if (intPosition <= ZBRICS2_POSITION_MAX)
-			{
-				arrResult = zmbricsDecode(zmicroRomLoad(zromAt(objKey_a.file, intPosition, 256), 512), zbytesSlice(arrInput_a, 2));
-			}
+			intPosition = zmbrics2Nibble(objKey_a.base, arrInput_a[0] % intLimit) | (zmbrics2Nibble(objKey_a.base, arrInput_a[1] % intLimit) << 4);
+			arrResult = zmbrics2BodyDecode(zromAt(objKey_a.file, intPosition, ZMBRICS2_ROM_BYTES), zbytesSlice(arrInput_a, 2));
 		}
 	}
 
@@ -1061,33 +1262,66 @@ function zmbrics2Encode(objKey_a, arrInput_a, intLow_a, intHigh_a)
 {
 	var arrResult = null;
 	var arrBody = null;
-	var intLimit = (objKey_a.base.length < 65536) ? objKey_a.base.length : 65536;	// <--- CHANGED
+	var intLimit = (objKey_a.base.length * 2 < 256) ? (objKey_a.base.length * 2) : 256;
 	var intPosition = intLow_a + zrngPick(intHigh_a - intLow_a + 1);
-	var intAddress = zbrics2Address(objKey_a.base, intLimit, intPosition);	// <--- CHANGED (BRICS2's 16-bit position address)
-	var intStart = 0;	// <--- NEW
-	var intI = 0;	// <--- NEW
+	var intLowAddress = zmbrics2Address(objKey_a.base, intLimit, intPosition & 0x0F);
+	var intHighAddress = zmbrics2Address(objKey_a.base, intLimit, (intPosition >> 4) & 0x0F);
 	var arrHeader = zbytesAlloc(2);
 
-	if (intAddress < 0)	// <--- NEW: the base ROM has no byte of that value: another position in the range that it does have
+	if ((intLowAddress >= 0) && (intHighAddress >= 0))
 	{
-		intStart = intPosition;
-		for (intI = 1; (intAddress < 0) && (intI <= intHigh_a - intLow_a); intI++)
-		{
-			intPosition = intLow_a + ((intStart - intLow_a + intI) % (intHigh_a - intLow_a + 1));	// (on from the one drawn, round the range)
-			intAddress = zbrics2Address(objKey_a.base, intLimit, intPosition);
-		}
-	}
-
-	if (intAddress >= 0)	// <--- CHANGED
-	{
-		arrBody = zmbricsEncode(zmicroRomLoad(zromAt(objKey_a.file, intPosition, 256), 512), arrInput_a);
+		arrBody = zmbrics2BodyEncode(zromAt(objKey_a.file, intPosition, ZMBRICS2_ROM_BYTES), arrInput_a);
 		if (arrBody !== null)
 		{
-			arrHeader[0] = intAddress & 0xFF;	// <--- CHANGED
-			arrHeader[1] = (intAddress >> 8) & 0xFF;	// <--- CHANGED
+			arrHeader[0] = intLowAddress;
+			arrHeader[1] = intHighAddress;
 			arrResult = zbytesConcat([arrHeader, arrBody]);
 		}
 	}
+
+	return arrResult;
+}
+
+// a raw 16-bit offset folded onto the sliding window of a ROM of intX_a nibbles
+function zmbrics2FoldOffset(intRaw_a, intX_a)
+{
+	var intResult = 0;
+	var intMax = zmbrics2SlidingWindow(intX_a);
+
+	if (intMax > 0)
+	{
+		intResult = intRaw_a % (intMax + 1);
+	}
+
+	return intResult;
+}
+
+// a header address: any place in the ROM's first 256 nibbles holding the nibble; -1 when there is none
+function zmbrics2GlobalAddress(objRom_a, intNibble_a)
+{
+	var intResult = -1;
+	var arrPlaces = objRom_a.positions[intNibble_a & 0x0F];
+	var intLast = zbricsLowerBound(arrPlaces, 256);
+
+	if (intLast > 0)
+	{
+		intResult = arrPlaces[zrngPick(intLast)];
+	}
+
+	return intResult;
+}
+
+// the six addresses that carry a block's raw offset (four nibbles, lowest first) and its size (two nibbles, low first)
+function zmbrics2Header(objRom_a, intRawOffset_a, intSize_a)
+{
+	var arrResult = [];
+
+	arrResult.push(zmbrics2GlobalAddress(objRom_a, intRawOffset_a & 0x0F));
+	arrResult.push(zmbrics2GlobalAddress(objRom_a, (intRawOffset_a >> 4) & 0x0F));
+	arrResult.push(zmbrics2GlobalAddress(objRom_a, (intRawOffset_a >> 8) & 0x0F));
+	arrResult.push(zmbrics2GlobalAddress(objRom_a, (intRawOffset_a >> 12) & 0x0F));
+	arrResult.push(zmbrics2GlobalAddress(objRom_a, intSize_a & 0x0F));
+	arrResult.push(zmbrics2GlobalAddress(objRom_a, (intSize_a >> 4) & 0x0F));
 
 	return arrResult;
 }
@@ -1098,6 +1332,70 @@ function zmbrics2Nibble(arrBytes_a, intIndex_a)
 	var intByte = arrBytes_a[intIndex_a >> 1];
 
 	return ((intIndex_a % 2) === 0) ? ((intByte >> 4) & 0x0F) : (intByte & 0x0F);
+}
+
+// microBRICS2's positioned ROM for encoding: its length in nibbles (65,536 at most) and, for each nibble value, the
+// places holding it in rising order
+function zmbrics2RomLoad(arrBytes_a)
+{
+	var objRom = { length: 0, positions: [] };
+	var intLength = (arrBytes_a.length * 2 < 65536) ? (arrBytes_a.length * 2) : 65536;
+	var intByte = 0;
+	var intI = 0;
+
+	for (intI = 0; intI < 16; intI++)
+	{
+		objRom.positions.push([]);
+	}
+	for (intI = 0; intI < intLength; intI += 2)
+	{
+		intByte = arrBytes_a[intI >> 1];
+		objRom.positions[(intByte >> 4) & 0x0F].push(intI);
+		objRom.positions[intByte & 0x0F].push(intI + 1);
+	}
+	objRom.length = intLength;
+
+	return objRom;
+}
+
+// the highest offset a block may take in a ROM of intX_a nibbles: microBRICS's own rule below 512 nibbles, and from
+// 512 up the ROM's length less the 256 nibbles a block addresses
+function zmbrics2SlidingWindow(intX_a)
+{
+	return (intX_a < 512) ? zmicroSlidingWindow(intX_a) : (intX_a - 256);
+}
+
+// a window address: a in [0, effective) with ROM[offset + a] == nibble; -1 when there is none
+function zmbrics2WindowAddress(objRom_a, intOffset_a, intEffective_a, intNibble_a)
+{
+	var intResult = -1;
+	var arrPlaces = objRom_a.positions[intNibble_a & 0x0F];
+	var intFirst = zbricsLowerBound(arrPlaces, intOffset_a);
+	var intLast = zbricsLowerBound(arrPlaces, intOffset_a + intEffective_a);
+
+	if (intLast > intFirst)
+	{
+		intResult = arrPlaces[intFirst + zrngPick(intLast - intFirst)] - intOffset_a;
+	}
+
+	return intResult;
+}
+
+// true when the window at the offset holds every nibble value in the mask (bit n set = value n wanted)
+function zmbrics2WindowHolds(objRom_a, intOffset_a, intEffective_a, intNeeded_a)
+{
+	var blnResult = true;
+	var intV = 0;
+
+	for (intV = 0; blnResult && (intV < 16); intV++)
+	{
+		if ((intNeeded_a & (1 << intV)) !== 0)
+		{
+			blnResult = (zbricsLowerBound(objRom_a.positions[intV], intOffset_a + intEffective_a) > zbricsLowerBound(objRom_a.positions[intV], intOffset_a));
+		}
+	}
+
+	return blnResult;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -21,7 +21,7 @@ A string of letters, one a step, applied left to right. RESTORE undoes them righ
 | B | BRICS | the key's first 128K |
 | b | microBRICS | the key's first 512 nibbles |
 | T | BRICS2 | 128K of the key at a position drawn for the message (10 to 90) |
-| t | microBRICS2 | 256 bytes of the key at a position drawn for the message. Its position header is one 16-bit address into the key's first 64K (as BRICS2's), so a key of 256 bytes up to 64K supplies it |
+| t | microBRICS2 | up to 32K of the key (65,536 nibbles) at a position drawn for the message (10 to 90); spec version 4.0: the position header is two 1-byte addresses into the key's first 256 nibbles, and each block starts at its own 16-bit offset into that 32K |
 
 - Every letter but H takes the next key named. With fewer keys than letters the last is used again.
 - "HtT" is jsconnect's chain: the hash, then microBRICS2, then BRICS2 on the outside.
@@ -64,10 +64,12 @@ there so the two ends can be compared.
 
 - `svc/zoscii.js`: the service; ZOSCII, microZOSCII, UNSIGNAL and microUNSIGNAL (to the
   specifications, with the ROM rules of the file below).
-- `svc/lib/zoscii.js`: jsconnect's `zoscii.js` with one change, microBRICS2's position header (16-bit,
-  2026-12-06): BRICS, microBRICS, BRICS2, microBRICS2, the rolling hash. What it encodes, jsconnect's
-  page and server decode - but for microBRICS2, until jsconnect has the same change.
-- `test/zoscii.js`: 35 checks (`node test/zoscii.js`).
+- `svc/lib/zoscii.js`: jsconnect's `zoscii.js`: BRICS, microBRICS, BRICS2, microBRICS2, the rolling hash.
+  microBRICS2 is jsconnect's code for spec version 4.0 (a 16-bit block offset: a file header of 8
+  addresses, a block header of 6; a decode never refuses), so what one encodes the other decodes.
+  The rest of the file is as it was: jsconnect's newer hash tail and its never-refusing BRICS and
+  BRICS2 decoders are not in it.
+- `test/zoscii.js`: 36 checks (`node test/zoscii.js`).
 
 ## From BASIC on a CPC (cyborgpi)
 

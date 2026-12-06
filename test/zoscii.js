@@ -99,20 +99,29 @@ async function main()
 	r = await F.c.req(F.z, 'SIZE KEYS/BIG.KEY'); r2 = await F.c.req(F.z, 'SIZE NONE.BIN');
 	check('SIZE: a file\'s length; refused for one that is not there', r.text === 'OK 70000' && /^ERR no file/.test(r2.text), r.text + ' / ' + r2.text);
 
-	// microBRICS2's position header: one 16-bit address into the key (as BRICS2's), for a key of 256 bytes up to 64K
+	// microBRICS2 (spec version 4.0): the position header is two 1-byte addresses into the key's first 256 nibbles (low
+	// nibble, then high) giving a position from 10 to 90; a key of 256 bytes up to 200K, a message of one block and of
+	// many; and a decode never refuses: the wrong key gives other bytes, not an error
 	(function()
 	{
-		var Zs = require('../svc/zoscii.js'), crypto = require('crypto'), blnOk = true, blnFar = false, msg = Buffer.from('a message for the micro step'), k, e, i, n;
-		[256, 3000, 65536].forEach(function(size)
+		var Zs = require('../svc/zoscii.js'), crypto = require('crypto'), blnOk = true, blnWrong = true, k, e, d, i, pos, small = Buffer.from('a message for the micro step'), big = crypto.randomBytes(5000);
+		function nib(key, n) { return (n % 2 === 0) ? (key[n >> 1] >> 4) : (key[n >> 1] & 15); }
+		[256, 3000, 65536, 200000].forEach(function(size)
 		{
-			for (i = 0; i < 40; i++)
+			for (i = 0; i < 12; i++)
 			{
-				k = crypto.randomBytes(size); e = Zs.run('t', msg, [k], true); n = e[0] | (e[1] << 8);
-				if (!(n < size && k[n] >= 10 && k[n] <= 90 && Buffer.from(Zs.run('t', e, [k], false)).equals(msg))) { blnOk = false; }
-				if (n > 255) { blnFar = true; }
+				k = crypto.randomBytes(size);
+				[small, big].forEach(function(msg)
+				{
+					e = Zs.run('t', msg, [k], true); pos = nib(k, e[0]) | (nib(k, e[1]) << 4);
+					if (!(pos >= 10 && pos <= 90 && e.length >= 2 + 8 + 10 + 6 + msg.length * 2 + 10 && Buffer.from(Zs.run('t', e, [k], false)).equals(msg))) { blnOk = false; }
+					d = Zs.run('t', e, [crypto.randomBytes(size)], false);
+					if (d === null || Buffer.from(d).equals(msg)) { blnWrong = false; }
+				});
 			}
 		});
-		check('microBRICS2: the header is a 16-bit address of the position in the key (256 bytes, 3000, 64K), and it restores', blnOk && blnFar, '');
+		check('microBRICS2 (version 4.0): a 2-address position header, keys of 256 bytes to 200K, one block and many: it restores', blnOk, '');
+		check('microBRICS2: the wrong key decodes to other bytes, never an error', blnWrong, '');
 	})();
 
 	F.c.end(); B.c.end(); F.d.kill(); B.d.kill();
