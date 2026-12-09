@@ -24,6 +24,50 @@ Packaging rule (what goes in the archive)
 History (newest first)
 ======================
 
+20261210-1
+  - New service: net (svc/net.js), OFF unless cosd is started with the new option --net (or
+    --net=a.b.c.d: the Pi's own address to call from and listen on). Without it every request
+    answers ERR The Pi's network is off and nothing is opened. With it, a machine's files are
+    carried over the Pi's network: SEND / RECV (straight to another machine: TCP port 6128, the
+    sender calls, the receiver takes a call only from the address named), SWAP (both ends call
+    and wait in turn until they meet, then exchange), PUT / GET (a ZOSCII MQ queue: HTTP/1.0
+    POSTs), STATE, STOP. One job a machine; a waiting job nobody asks about for 15 seconds is
+    dropped. The bytes on the wire are the ones BASIC5 sends through an M4, so a Pi and an M4
+    talk to each other. BASIC5 uses it after DATA READ USING 1.
+  - zoscii: the Diffie-Hellman private values (DH NEW) are kept with the machine's link, not
+    with the channel, so they are still there when the channel was closed and opened again
+    before DH DONE (BASIC5 opens the net service in between). They are gone at DH DONE, when the
+    link closes, and when cosd stops, as before. Never written anywhere, never sent.
+  - README.md "The network": --net added to the table (what it opens, its risk).
+    docs/cyborgos-pi.md: the net service's row.
+  - Tests: test/netsvc.js (new, 23 checks: two Pis on one computer at 127.0.0.2 and 127.0.0.3,
+    a stand-in queue server); test/net.js (12 checks: the net service asked with the default
+    options, and --net alone seen to open nothing until a job is given).
+
+20261209-1
+  - The network is off unless asked for. Every listener of cosd is on 127.0.0.1 by default: the
+    virtual display's page (svc/vdu.js) was on every address (0.0.0.0) and is on 127.0.0.1 now;
+    the tcp: link already was. New option --lan puts the listeners on every address and lets a
+    tcp-connect: link go to another host (without it such a link is not opened, and cosd says
+    so). --bind=ADDR (the tcp: link's address) is as it was. README.md has a new section "The
+    network": every option, what it opens and its risk; all off by default. The "any browser on
+    the LAN" lines (README.md, INSTRUCTIONS.md, docs/cyborgos-pi.md) say what is so now.
+  - New service: clock (svc/clock.js). NOW -> OK hh:mm:ss yyyy-mm-dd source, or ERR notset. SET
+    hh:mm:ss yyyy-mm-dd (either part alone keeps the other) sets it from a machine that knows
+    the time; it is this service's clock, kept while cosd runs (the Pi's own clock is not
+    touched). The time is believed only from SET, from a clock chip on the Pi
+    (/sys/class/rtc/rtc0; --rtc=PATH), or - with the new option --ntp, off by default - from
+    the Pi's own time once the Pi's system says a time server has set it (cosd asks no server
+    itself). With none of those the clock is not set: a Pi Zero has no clock chip. One clock
+    for every machine and link (a CPC, a Next). --clock=yyyy-mm-ddThh:mm:ss holds it at a time
+    (tests). BASIC5's TIME$ and DATE$ (TIME USING 4) read NOW.
+  - audio: new request LOOP tag [seconds]: the track over and over until STOP, a PLAY, or NEXT /
+    PREV; an ENDED event each time round. Errors as PLAY's. BASIC5's MUSIC LOOP uses it.
+  - Tests: test/net.js (new, 10 checks: with the default options nothing listens off the
+    loopback and nothing connects to another machine, read from /proc/net; --lan seen to open
+    the listeners; tcp-connect: to another host refused without --lan), test/clock.js (new, 21
+    checks), test/audio.js (8 more checks: LOOP; 27 in all).
+
 20261206-2
   - microBRICS2 brought to spec version 4.0 (svc/lib/zoscii.js: jsconnect's code): the position
     header is two 1-byte addresses again (the 16-bit one of 20261206-1 is gone); the positioned ROM

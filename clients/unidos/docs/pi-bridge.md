@@ -53,7 +53,7 @@ when no ID uses it. tools/mkspr.js makes a .SPR from a PNG sheet.
 ## 4. Music, speech
 
 ```
-   MUSIC:CMD    one line a PRINT #9: PLAY tag [seconds], STOP, PAUSE, RESUME, SKIP n, SEEK s,
+   MUSIC:CMD    one line a PRINT #9: PLAY tag [seconds], LOOP tag [seconds], STOP, PAUSE, RESUME, SKIP n, SEEK s,
                 LIST tags, NEXT, PREV, STATUS, VOL n (after CHR$(&80)+CHR$(5)+"audio")
    SPEECH:SAY   PRINT #9 CHR$(&85)+CHR$(0) then a string of allophone codes (CHR$(27)+CHR$(7)...)
                 for the SSA-1 (CHR$(1): the dk'tronics card); CHR$(2) and SC-01 phoneme bytes for

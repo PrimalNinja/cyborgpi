@@ -34,7 +34,8 @@ from the code; the parts marked "to come" are not written yet.
    user in the dialout group (and gpio for the bridge). install.sh will do these (to come).
 4. The display: a browser in kiosk mode on http://localhost:8084/ (Chromium is on the desktop
    image: chromium-browser --kiosk http://localhost:8084/). It shows every open vdu and VDP
-   display; any browser on the LAN can watch the same page.
+   display. The page is on 127.0.0.1 only (the Pi's own browser); another machine's browser
+   sees it only with cosd --lan (README.md, "The network": a security risk, off by default).
 5. Music: mpg123 for .mp3 (sudo apt install mpg123); .wav plays through aplay, which is there.
 6. At boot (to come: install.sh writes these): a systemd unit for cplink-bridge, one for cosd
    (run.sh), and the kiosk browser started by the desktop session. Until then, start them by hand.
@@ -44,8 +45,9 @@ from the code; the parts marked "to come" are not written yet.
 
 ## 3. Test it before the CPC is involved
 
-From any PC with Node on the LAN (or on the Pi itself):
-    node cosctl.js --host=pi --port=7000 ping          (with cosd started with --link=tcp:7000)
+On the Pi itself (the tcp link is on 127.0.0.1; from another PC only with cosd --lan, a
+security risk that is off by default - README.md, "The network"):
+    node cosctl.js --port=7000 ping                    (with cosd started with --link=tcp:7000)
     node test/run.js                                   (every service, on a TCP link, 66 checks)
     node test/vdp.js                                   (the VDP service, 29 checks)
 And clients/unidos/test/streamer_test.py drives the cyborgpi ROM against a cosd on TCP (36).
@@ -67,7 +69,8 @@ game's name, and used by name from then on; the link never carries them again.
 
 - From the CPC, through cyborgpi: `|COPY,"ball.spr","pi:balls/r/ball.spr"` (a sprite file into the
   game's library), `|COPY,"title.mp3","pi:terrastr/title.mp3"`. CAT lists a folder.
-- From a PC on the LAN: `node cosctl.js store put BALLS/R/BALL.SPR ball.spr`.
+- On the Pi itself: `node cosctl.js store put BALLS/R/BALL.SPR ball.spr` (from another PC only
+  with cosd --lan: README.md, "The network").
 - `PI:` is a root folder on the Pi, not the Pi: a path cannot leave it, and inside it nothing is
   policed.
 

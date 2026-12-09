@@ -213,10 +213,14 @@ module.exports = function(service, cfg)
 	function write(strFile, buf) { fs.mkdirSync(path.dirname(strFile), { recursive: true }); fs.writeFileSync(strFile, buf); }
 	service('zoscii', 'ZOSCII: a scheme over a file, the keys, Diffie-Hellman (CHAIN / RESTORE / KEYS / WIPE / SIZE / DH / PEER)', function(ch)
 	{
-		var arrPrivate = [];		// this session's DH private values: never sent, gone when the service closes
+		// the DH private values: never sent. They belong to the machine's link, not to this channel, so
+		// they are still there when the channel has been closed and opened again between DH NEW and DH DONE
+		// (BASIC5 with the Pi carrying the swap opens the net service in between); gone at DH DONE, when
+		// the link closes, and when cosd stops
 		return {
 			req: function(c2, id, text)
 			{
+				var arrPrivate = ch.s.zosciiDh || [];
 				var w = text.trim().split(/\s+/), c = (w[0] || '').toUpperCase(), buf, arrKeys, strDir, arrN, f, n, i, arrPub, v, secret, bufPeer;
 				try
 				{
@@ -250,7 +254,7 @@ module.exports = function(service, cfg)
 					{
 						n = parseInt(w[2], 10);
 						if (!(n >= 1 && n <= 8) || !w[3]) { throw new Error('DH NEW n tag (n 1 to 8)'); }
-						arrPrivate = []; arrPub = [];
+						arrPrivate = ch.s.zosciiDh = []; arrPub = [];
 						for (i = 0; i < n; i++) { v = BigInt('0x' + crypto.randomBytes(32).toString('hex')) | 1n; arrPrivate.push(v); arrPub.push(big256(modpow(2n, v, MODP14))); }
 						write(tag(ch, w[3]), Buffer.concat(arrPub));
 						ch.s.rsp(ch.n, id, 'OK ' + n);
@@ -269,7 +273,7 @@ module.exports = function(service, cfg)
 							buf = big256(modpow(v, arrPrivate[i], MODP14));
 							for (n = 0; n < 256; n++) { secret[n] ^= buf[n]; }
 						}
-						arrPrivate = [];
+						arrPrivate = ch.s.zosciiDh = [];
 						write(key(ch, w[2]), secret);
 						ch.s.rsp(ch.n, id, 'OK ' + secret.slice(0, 16).toString('hex').toUpperCase() + ' ' + secret.slice(240).toString('hex').toUpperCase());
 					}

@@ -10,7 +10,7 @@ has them is not in this archive. "RTG:V9990/CMD" paths below are cyborgpi's old 
 Started 2026-11-02. The Pi's HDMI as a video display processor for the CPC (and any machine on the
 link): a chip with RAM of its own, reached through a port - here the link. One service, vdp
 (svc/vdp.js), one profile a target, one binary command stream shared by every front (NTC
-classes, cyborgpi's RTG paths, CyborgOS's C0, a PC on the LAN). Small now; the shape is what is
+classes, cyborgpi's RTG paths, CyborgOS's C0, a PC on the network when cosd has --lan). Small now; the shape is what is
 fixed, so what comes later (emitters, paths, tiles, masks, scroll) adds commands, not changes.
 
 ## 1. Profiles (OPEN vdp profile=NAME)

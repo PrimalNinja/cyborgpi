@@ -1,6 +1,6 @@
 // test/audio.js - the audio service's controls against a stand-in mpg123 (fake-mpg123.js): play
 // from a point, pause / resume, skip, seek, a playlist with next / previous, the ENDED event
-// moving the list on, POS events.    node pi/test/audio.js
+// moving the list on, POS events, LOOP (a track over and over until STOP or a PLAY).    node test/audio.js
 // (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 'use strict';
 var cp = require('child_process'), path = require('path'), fs = require('fs'), os = require('os');
@@ -57,6 +57,31 @@ function wait(ms_a) { return new Promise(function(r_a) { setTimeout(r_a, ms_a); 
 	check('NEXT past the end stays on the last (C)', r.text === 'OK MUSIC/C.MP3', r.text);
 	r = await c.req(intCh, 'STOP'); r = await c.req(intCh, 'STATUS');
 	check('STOP: idle', r.text === 'OK idle', r.text);
+	// LOOP: the track again each time it ends, until STOP or a PLAY (the stand-in's tracks are 3 seconds)
+	r = await c.req(intCh, 'LIST');
+	r = await c.req(intCh, 'LOOP MUSIC/NOSUCH.MP3');
+	check('LOOP of a missing file: ERR nofile, as PLAY says it', r.text === 'ERR nofile MUSIC/NOSUCH.MP3', r.text);
+	r = await c.req(intCh, 'LOOP');
+	check('LOOP with no tag: ERR notag', /^ERR notag/.test(r.text), r.text);
+	arrEvt.length = 0;
+	r = await c.req(intCh, 'LOOP MUSIC/B.MP3');
+	check('LOOP MUSIC/B.MP3: OK', r.text === 'OK', r.text);
+	await wait(3700);
+	r = await c.req(intCh, 'STATUS');
+	check('LOOP: the track ended (ENDED B) and is playing again from its start', arrEvt.indexOf('ENDED MUSIC/B.MP3') >= 0 && /^OK playing MUSIC\/B.MP3 0/.test(r.text), r.text + ' ' + arrEvt.filter(function(e_a) { return !/^POS/.test(e_a); }).join('|'));
+	await wait(3200);
+	r = await c.req(intCh, 'STATUS');
+	check('LOOP: and a third time round', arrEvt.filter(function(e_a) { return e_a === 'ENDED MUSIC/B.MP3'; }).length === 2 && /^OK playing MUSIC\/B.MP3/.test(r.text), r.text);
+	r = await c.req(intCh, 'PLAY MUSIC/C.MP3');
+	await wait(3600);
+	r = await c.req(intCh, 'STATUS');
+	check('a PLAY ends the loop: C played once, then idle', arrEvt.indexOf('ENDED MUSIC/C.MP3') >= 0 && r.text === 'OK idle', r.text);
+	r = await c.req(intCh, 'LOOP MUSIC/A.MP3 2'); await wait(300);
+	r = await c.req(intCh, 'STATUS');
+	check('LOOP from 2 s in: starts there', /^OK playing MUSIC\/A.MP3 2/.test(r.text), r.text);
+	r = await c.req(intCh, 'STOP'); await wait(3500);
+	r = await c.req(intCh, 'STATUS');
+	check('STOP ends the loop: idle, and it stays idle', r.text === 'OK idle', r.text);
 	// a .MUS (the Next's Stream.cls format): played raw through aplay - the stand-in records its arguments
 	var strSid = path.join(__dirname, 'fake-sidplay.sh');
 	fs.writeFileSync(strSid, '#!/bin/sh\ntouch /tmp/fake-sidplay.ran\nsleep 0.5\n'); fs.chmodSync(strSid, 0o755);

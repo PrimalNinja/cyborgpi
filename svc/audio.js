@@ -10,6 +10,8 @@
 //                             SID (sidplayfp), VGM (vgmplay), FM (adplay), MOD (xmp), MIDI (fluidsynth with a
 //                             soundfont: GM / GS / XG files, XG rendered as GM), GME and AY38912 (mpv's gme) -
 //                             each a process; a missing one answers ERR noplayer <name>. Else by extension
+//   LOOP tag [seconds]        the same, over and over: when the track ends it starts again from its
+//                             beginning, until STOP, a PLAY, or NEXT / PREV. OK (or PLAY's error)
 //   PAUSE                     OK (paused; PAUSE again or RESUME goes on)   RESUME     OK
 //   SKIP n                    n seconds forward (n negative: back): OK
 //   SEEK seconds              to that point: OK
@@ -18,7 +20,8 @@
 //   NEXT | PREV               the next / previous of the list: OK tag, or ERR nolist
 //   STATUS                    OK playing tag seconds | OK paused tag seconds | OK idle
 //   VOL n                     OK (0-100: amixer's Master / PCM)
-//   EVT: ENDED tag (a track finished; the list moves on by itself), POS seconds (each second
+//   EVT: ENDED tag (a track finished; the list moves on by itself; a LOOP's track starts again:
+//   an ENDED each time round), POS seconds (each second
 //   while playing, when the channel was opened with pos=1)
 // (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 'use strict';
@@ -44,7 +47,7 @@ module.exports = function(service, cfg)
 		return objHave[strProg_a];
 	}
 
-	service('audio', 'music played on the Pi from a STORE tag or its own files (PLAY, PAUSE, SKIP, SEEK, LIST, NEXT, PREV, STOP, VOL)', function(ch, args)
+	service('audio', 'music played on the Pi from a STORE tag or its own files (PLAY, LOOP, PAUSE, SKIP, SEEK, LIST, NEXT, PREV, STOP, VOL)', function(ch, args)
 	{
 		var objP = null;			// the player process (mpg123 -R kept up, or an aplay)
 		var blnRemote = false;		// objP is mpg123 -R
@@ -52,6 +55,7 @@ module.exports = function(service, cfg)
 		var blnPaused = false;
 		var intPos = 0;				// seconds into the track (from mpg123's @F lines)
 		var arrList = [], intIdx = -1;
+		var strLoop = '';			// the tag played over and over (LOOP)
 		var blnPosEvt = /pos=1/i.test(String(args || ''));
 		var intLastPos = -1, strPart = '';
 
@@ -72,9 +76,11 @@ module.exports = function(service, cfg)
 		}
 		function ended(strTag_a)
 		{
+			var strAgain = strLoop;
 			ch.s.evt(ch.n, 'ENDED ' + strTag_a);
 			strNow = ''; blnPaused = false; intPos = 0;
-			if (arrList.length && intIdx + 1 < arrList.length) { intIdx++; play(arrList[intIdx], 0); }
+			if (strAgain && strAgain === strTag_a) { if (play(strTag_a, 0) !== 'OK') { strLoop = ''; } }
+			else if (arrList.length && intIdx + 1 < arrList.length) { intIdx++; play(arrList[intIdx], 0); }
 		}
 		function remoteLine(strLine_a)
 		{
@@ -174,15 +180,22 @@ module.exports = function(service, cfg)
 			req: function(ch_a, intId_a, strText_a)
 			{
 				var w = strText_a.trim().split(/\s+/), c = (w[0] || '').toUpperCase(), strR = 'OK', intN = 0;
-				if (c === 'STOP') { stop(); }
+				if (c === 'STOP') { strLoop = ''; stop(); }
 				else if (c === 'STATUS') { strR = strNow ? ('OK ' + (blnPaused ? 'paused ' : 'playing ') + strNow + ' ' + intPos) : 'OK idle'; }
 				else if (c === 'VOL')
 				{
 					var v = Math.max(0, Math.min(100, parseInt(w[1] || '50', 10)));
 					cp.execFile('amixer', ['-q', 'sset', 'Master', v + '%'], function(e) { if (e) { cp.execFile('amixer', ['-q', 'sset', 'PCM', v + '%'], function() {}); } });
 				}
+				else if (c === 'LOOP')
+				{
+					strLoop = '';
+					if (!w[1]) { strR = 'ERR notag LOOP tag [seconds]'; }
+					else { strR = play(w[1], parseInt(w[2] || '0', 10)); if (strR === 'OK') { strLoop = w[1]; } }
+				}
 				else if (c === 'PLAY')
 				{
+					strLoop = '';
 					if (w[1]) { strR = play(w[1], parseInt(w[2] || '0', 10)); }
 					else if (arrList.length) { intIdx = intIdx < 0 ? 0 : intIdx; strR = play(arrList[intIdx], 0); }
 					else { strR = 'ERR nolist'; }
@@ -209,6 +222,7 @@ module.exports = function(service, cfg)
 					if (!arrList.length) { strR = 'ERR nolist'; }
 					else
 					{
+						strLoop = '';
 						intIdx = c === 'NEXT' ? Math.min(arrList.length - 1, intIdx + 1) : Math.max(0, intIdx - 1);
 						strR = play(arrList[intIdx], 0);
 						if (strR === 'OK') { strR = 'OK ' + arrList[intIdx]; }
@@ -217,7 +231,7 @@ module.exports = function(service, cfg)
 				else { strR = 'ERR unknown ' + c; }
 				ch_a.s.rsp(ch_a.n, intId_a, strR);
 			},
-			close: stop
+			close: function() { strLoop = ''; stop(); }
 		};
 	});
 };

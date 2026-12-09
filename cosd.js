@@ -6,6 +6,7 @@
 //
 //   node cosd.js [--link=tcp:7000 | tcp-connect:host:port | serial:/dev/ttyAMA0:115200 |
 //                 cplink:7001]... (--link more than once: several machines at once) [--store=DIR] [--volumes=DIR] [--models=DIR] [--vdu=8084] [--no-run] [--trace]
+//                 [--lan] [--bind=ADDR] [--net] [--ntp] [--clock=TIME] [--rtc=PATH]
 //     tcp:PORT          wait for the link on a TCP port (127.0.0.1): tests, cosctl.js
 //     tcp-connect:H:P   connect to one (1984's USIfAC in TCP mode: 127.0.0.1:4001)
 //     serial:DEV:BAUD   a serial line (stty sets it raw): USIfAC, the Next's Pi Zero UART
@@ -16,6 +17,20 @@
 //     --volumes         the Pi volumes (DISK): /home/cyborgos/<volume>/, volumes.json there
 //     --vdu             the virtual display's web page (http://pi:8084/): the HDMI's browser
 //     --no-run          RUN and TERM refused (the Pi's shell kept from the link)
+//   The network. Every use of it is OFF unless its option is given (README.md, "The network":
+//   each one is a security risk). With none given cosd listens on 127.0.0.1 only, connects to
+//   127.0.0.1 only, and no service touches the network.
+//     --lan             the listeners (a tcp: link, the virtual display's web page) on every
+//                       address, not 127.0.0.1 only; and tcp-connect: to another host allowed
+//     --bind=ADDR       a tcp: link's listener on that address (the display's page is not moved)
+//     --net             NET (svc/net.js) is on: a machine's files sent to and received from
+//                       other machines and ZOSCII MQ queues over the Pi's network. It connects
+//                       out to the address the machine names, and listens (every address, port
+//                       6128 or the one named) while a receive is waiting
+//     --ntp             CLOCK believes the Pi's own time once the Pi's system says a time
+//                       server has set it (cosd itself asks no server)
+//   CLOCK (svc/clock.js): --clock=yyyy-mm-ddThh:mm:ss holds it at that time (tests);
+//     --rtc=PATH where a clock chip shows (/sys/class/rtc/rtc0)
 // No npm packages: Node 14+ only.
 // (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 'use strict';
@@ -31,6 +46,8 @@ var LINK = arrLinks.join(' ');
 var STORE = path.resolve(objArg.store || path.join(os.homedir(), '.cosd', 'store'));
 var TRACE = !!objArg.trace;
 var ALLOWRUN = !objArg['no-run'];
+var LISTEN = objArg.lan ? '0.0.0.0' : '127.0.0.1';	// every listener's address: the loopback unless --lan
+function loopback(strHost_a) { return /^(127\.\d+\.\d+\.\d+|localhost|::1)$/i.test(String(strHost_a)); }
 var PIMAX = 1024;									// the longest payload the Pi takes
 
 function log() { if (TRACE) { console.log.apply(console, ['[cosd]'].concat([].slice.call(arguments))); } }
@@ -40,8 +57,8 @@ function log() { if (TRACE) { console.log.apply(console, ['[cosd]'].concat([].sl
 var SVC = {};
 function service(strName_a, strAbout_a, fnOpen_a) { SVC[strName_a] = { about: strAbout_a, ready: !!fnOpen_a, open: fnOpen_a }; }
 var VOLUMES = path.resolve(objArg.volumes || '/home/cyborgos');
-var objCfg = { STORE: STORE, ALLOWRUN: ALLOWRUN, VDU: objArg.vdu || '8084', VOLUMES: VOLUMES, log: log, MPG123: objArg.mpg123 || 'mpg123', APLAY: objArg.aplay || 'aplay', SIDPLAY: objArg.sidplay || 'sidplayfp', MODELS: objArg.models || path.join(os.homedir(), '.cosd', 'models') };		// (one object: a service may leave something for another - vdu's viewer feed for vdp)
-['store', 'run', 'term', 'math', 'float', 'vdu', 'vdp', 'audio', 'votrax', 'disk', 'mind', 'zoscii'].forEach(function(s) { require('./svc/' + s + '.js')(service, objCfg); });
+var objCfg = { STORE: STORE, ALLOWRUN: ALLOWRUN, VDU: objArg.vdu || '8084', VOLUMES: VOLUMES, log: log, MPG123: objArg.mpg123 || 'mpg123', APLAY: objArg.aplay || 'aplay', SIDPLAY: objArg.sidplay || 'sidplayfp', MODELS: objArg.models || path.join(os.homedir(), '.cosd', 'models'), CLOCK: objArg.clock || '', LISTEN: LISTEN, NTP: !!objArg.ntp, NET: objArg.net || false, NTPSYNCED: objArg['ntp-synced'] || '', RTC: objArg.rtc || '' };		// (one object: a service may leave something for another - vdu's viewer feed for vdp)
+['store', 'run', 'term', 'math', 'float', 'vdu', 'vdp', 'audio', 'votrax', 'disk', 'mind', 'zoscii', 'clock', 'net'].forEach(function(s) { require('./svc/' + s + '.js')(service, objCfg); });
 service('plugin', 'code sent from the CPC / Next, loaded as a plugin while its program runs', null);
 service('rat', 'RAT decision models served from the Pi (a slot\'s ports)', null);
 service('slot', 'a CyborgOS slot on the Pi (RAT models, a Linux terminal) reached by name', null);
@@ -262,12 +279,13 @@ function openLink(strLink_a)
 	var arrL = strLink_a.split(':');
 	if (arrL[0] === 'tcp')
 	{
-		net.createServer(function(sock) { stream(sock, 'tcp'); }).listen(parseInt(arrL[1] || '7000', 10), objArg.bind || '127.0.0.1', function() { console.log('cosd: waiting for the link on tcp ' + (arrL[1] || '7000')); });
+		net.createServer(function(sock) { stream(sock, 'tcp'); }).listen(parseInt(arrL[1] || '7000', 10), objArg.bind || LISTEN, function() { console.log('cosd: waiting for the link on tcp ' + (objArg.bind || LISTEN) + ':' + (arrL[1] || '7000')); });
 	}
 	else if (arrL[0] === 'tcp-connect' || arrL[0] === 'cplink' || arrL[0] === 'cplink2')
 	{
 		var blnCp = arrL[0] !== 'tcp-connect';
 		var strHost = blnCp ? '127.0.0.1' : arrL[1], intPort = parseInt(blnCp ? (arrL[1] || '7001') : arrL[2], 10);
+		if (!loopback(strHost) && !objArg.lan) { console.log('cosd: link ' + strLink_a + ' not opened: ' + strHost + ' is another host, and the network is off (--lan allows it)'); return; }
 		(function connect()
 		{
 			var sock = net.connect(intPort, strHost, function()

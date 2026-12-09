@@ -63,7 +63,8 @@ module.exports = function(service, cfg)
 			if (f && fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': /\.js$/.test(f) ? 'text/javascript' : /\.css$/.test(f) ? 'text/css' : 'text/html; charset=utf-8' }); res.end(fs.readFileSync(f)); return; }
 			res.writeHead(404); res.end('not here');
 		});
-		srv.listen(parseInt(cfg.VDU, 10), '0.0.0.0', function() { console.log('cosd: the virtual display on http://' + require('os').hostname() + ':' + cfg.VDU + '/'); });
+		// (127.0.0.1 unless cosd --lan: the page shows what every machine draws, and takes events back)
+		srv.listen(parseInt(cfg.VDU, 10), cfg.LISTEN || '127.0.0.1', function() { console.log('cosd: the virtual display on http://' + ((cfg.LISTEN || '127.0.0.1') === '127.0.0.1' ? 'localhost' : require('os').hostname()) + ':' + cfg.VDU + '/' + ((cfg.LISTEN || '127.0.0.1') === '127.0.0.1' ? ' (this Pi only)' : ' (--lan: any machine on the network)')); });
 		srv.on('error', function(e) { console.log('cosd: VDU web page: ' + e.message); });
 	}
 	start();							// (up from cosd's start: the HDMI's browser waits on it)
