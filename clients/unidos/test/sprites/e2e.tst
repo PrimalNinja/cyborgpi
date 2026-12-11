@@ -6,7 +6,7 @@ type \|copy,"ball.spr","pi:balls/r/ball.spr"|
 wait 200
 type \|copy,"man.spr","pi:balls/r/man.spr"|
 wait 200
-type \|copy,"balls.cfg","graphics:balls.cfg"|
+type \|copy,"balls.cfg","gfx:balls.cfg"|
 wait 200
 type run"t"|
 wait 600

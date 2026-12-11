@@ -6,29 +6,29 @@
 ; status: bit 0 a byte waiting, bit 1 room).
 ; (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 ; ============================================================
-;   The devices (any file name on GRAPHICS:, STREAMER:, SPEECH: and MUSIC:
-;   is the device itself, so a copy to it works: |COPY,"x.cfg","graphics:"):
-;   GRAPHICS:           the display's configuration: each line written is
+;   The devices (any file name on GFX:, STRM:, SPCH: and MUS:	; <--- CHANGED
+;   is the device itself, so a copy to it works: |COPY,"x.cfg","gfx:"):	; <--- CHANGED
+;   GFX:           the display's configuration: each line written is	; <--- CHANGED
 ;                       the text that opens the Pi's VDP ("vdp profile=v9990
 ;                       vsync=1") - a .cfg copied there sets the display
-;   STREAMER:           the stateful side: written, the VDP's command bytes
+;   STRM:           the stateful side: written, the VDP's command bytes	; <--- CHANGED
 ;                       (cyborgos-vdp.md section 4, opcodes below #80) and
 ;                       the node's own (#80 up, below), on the channel
-;                       GRAPHICS: opened; read, its events and answers, a
+;                       GFX: opened; read, its events and answers, a	; <--- CHANGED
 ;                       line each (LINE INPUT #9)
-;   SPEECH:             a live endpoint: 85 TARGET n first (0 SSA1 card,
+;   SPCH:             a live endpoint: 85 TARGET n first (0 SSA1 card,	; <--- CHANGED
 ;                       1 DKTRONIC card, 2 VOTRAX on the Pi); then the bytes:
 ;                       allophones to a card (written when its /LRQ says),
 ;                       or phonemes to the Pi (DATA); read: its answers
-;   MUSIC:              a live endpoint: a line a request to the Pi's audio
+;   MUS:              a live endpoint: a line a request to the Pi's audio	; <--- CHANGED
 ;                       service, after 80 OPEN "audio"; read: the answers;
-;                       MUSIC:MP3/, 8BIT/, 4BIT/, SID/, AY38912/ ... the
+;                       MUS:MP3/, 8BIT/, 4BIT/, SID/, AY38912/ ... the	; <--- CHANGED
 ;                       music installed by type (PLAY MUSIC/MP3/TITLE.MP3)
-;   ZOSCII:             a live endpoint as MUSIC: is, for the Pi's zoscii service
+;   ZSC:             a live endpoint as MUS: is, for the Pi's zoscii service	; <--- CHANGED
 ;                       (80 OPEN "zoscii"): BASIC5's KEY commands write and read it
 ;   PI:path             the Pi's tagged store as files (was STORE:): SAVE /
 ;                       LOAD / CAT / OPENOUT / OPENIN; a folder is a tag's /
-; The node's opcodes, in what's written to STREAMER:, SPEECH: or MUSIC:
+; The node's opcodes, in what's written to STRM:, SPCH: or MUS:	; <--- CHANGED
 ;   80 OPEN len text    the category's channel to the service named:
 ;                       OK n / ERR back on EVENTS
 ;   81 CLOSE  82 RESET  83 LIST (the Pi's services, on EVENTS)
@@ -74,14 +74,17 @@ w_hello		equ WORK + 14		; 1: HELLO sent
 w_len		equ WORK + 15		; the frame being read: its length (2)
 w_chan		equ WORK + 17		; the channel of the stream open (set at open from w_chans)
 w_first		equ WORK + 18		; 1: a device's first write still to come (an AMSDOS header?)
-w_cfgn		equ WORK + 37		; GRAPHICS: a line's characters so far (gathered at TAG)
+w_cfgn		equ WORK + 37		; GFX: a line's characters so far (gathered at TAG)	; <--- CHANGED
 irs_buf		equ WORK + 38		; a store file being read: the buffer (2), the room left (2)
 irs_room	equ WORK + 40
 w_wait		equ WORK + 42		; events: 1 until an OPENIN's first one is read (that read waits for
 					; one; the reads after it give what is waiting, or the end)
-w_nolink	equ WORK + 43		; 1: no link (its status port reads #FF at Init): only SPEECH: is
+w_nolink	equ WORK + 43		; 1: no link (its status port reads #FF at Init): only SPCH: is	; <--- CHANGED
 					; there (its cards are on the CPC), so nothing waits on a link that isn't
 WORK_LEN	equ 44
+w_ret		equ WORK + 44		; Guard: the wrapper's return address (2)			; <--- NEW
+w_asp		equ WORK + 46		; Guard: the stack at the entry's saved BC, DE, HL (2)		; <--- NEW
+					; (Node_Init clears WORK_LEN bytes only: these two are in use while it runs)	; <--- NEW
 
 ; ---- the ROM header and UniDOS's node table
 ROMType		db 1			; a background ROM (its memory: the state)
@@ -146,25 +149,25 @@ ir_clr0		ld (hl), 0
 		ret
 
 ; Each node entry: the state into WORK, the routine, the state back (all its results kept)
-W_Init		call Enter
+W_Init		call Guard	; <--- CHANGED (was Enter)
 		call Node_Init
 		jp Leave
-W_CheckDrive	call Enter
+W_CheckDrive	call Guard	; <--- CHANGED (was Enter)
 		call Node_CheckDrive
 		jp Leave
-W_GetStatus	call Enter
+W_GetStatus	call Guard	; <--- CHANGED (was Enter)
 		call Node_GetStatus
 		jp Leave
-W_GetName	call Enter
+W_GetName	call Guard	; <--- CHANGED (was Enter)
 		call Node_GetName
 		jp Leave
-W_GetDesc	call Enter
+W_GetDesc	call Guard	; <--- CHANGED (was Enter)
 		call Node_GetDesc
 		jp Leave
-W_GetFreeSpace	call Enter
+W_GetFreeSpace	call Guard	; <--- CHANGED (was Enter)
 		call Node_GetFreeSpace
 		jp Leave
-W_InOpen	call Enter		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED
+W_InOpen	call Guard		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED <--- CHANGED (was Enter)
 		push hl
 		push de
 		push bc
@@ -173,14 +176,14 @@ W_InOpen	call Enter		; (UniDOS: only AF changed - its OutChar keeps the characte
 		pop de
 		pop hl
 		jp Leave
-W_InRead	call Enter		; (UniDOS: only AF and DE changed - it adds what it holds in BC to the count)	; <--- CHANGED
+W_InRead	call Guard		; (UniDOS: only AF and DE changed - it adds what it holds in BC to the count)	; <--- CHANGED <--- CHANGED (was Enter)
 		push hl
 		push bc
 		call Node_InRead
 		pop bc
 		pop hl
 		jp Leave
-W_InClose	call Enter		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED
+W_InClose	call Guard		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED <--- CHANGED (was Enter)
 		push hl
 		push de
 		push bc
@@ -189,7 +192,7 @@ W_InClose	call Enter		; (UniDOS: only AF changed - its OutChar keeps the charact
 		pop de
 		pop hl
 		jp Leave
-W_OutOpen	call Enter		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED
+W_OutOpen	call Guard		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED <--- CHANGED (was Enter)
 		push hl
 		push de
 		push bc
@@ -198,10 +201,10 @@ W_OutOpen	call Enter		; (UniDOS: only AF changed - its OutChar keeps the charact
 		pop de
 		pop hl
 		jp Leave
-W_OutWrite	call Enter
+W_OutWrite	call Guard	; <--- CHANGED (was Enter)
 		call Node_OutWrite
 		jp Leave
-W_OutClose	call Enter		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED
+W_OutClose	call Guard		; (UniDOS: only AF changed - its OutChar keeps the character in B over the open)	; <--- CHANGED <--- CHANGED (was Enter)
 		push hl
 		push de
 		push bc
@@ -210,7 +213,7 @@ W_OutClose	call Enter		; (UniDOS: only AF changed - its OutChar keeps the charac
 		pop de
 		pop hl
 		jp Leave
-W_Examine	call Enter		; (UniDOS: only AF changed - it tests HL after, 0: a folder listed)
+W_Examine	call Guard		; (UniDOS: only AF changed - it tests HL after, 0: a folder listed) <--- CHANGED (was Enter)
 		push hl
 		push de
 		push bc
@@ -227,13 +230,61 @@ W_Examine	call Enter		; (UniDOS: only AF changed - it tests HL after, 0: a folde
 		ld e, c
 wx_dir		pop af
 		jp Leave
-W_ExamineNext	call Enter
+W_ExamineNext	call Guard	; <--- CHANGED (was Enter)
 		call Node_ExamineNext
 		jp Leave
 
 ; Enter / Leave: the state and WORK swapped, byte for byte - so on the way in WORK gets the state
 ; and the state's place keeps what UniDOS had in WORK (it uses it too), and on the way out both go
 ; back. All registers kept (Leave: the node's results).
+; Guard: an entry's start (in place of Enter): the state in, and the entry's BC, DE, HL kept on	; <--- NEW
+; the stack so the call can be given up from anywhere inside it (LinkAbort: the Pi doesn't answer).	; <--- NEW
+; The wrapper's own return goes to GuardExit, which drops them. Flags changed; A and the rest kept.	; <--- NEW
+Guard		call Enter		; <--- NEW (all of Guard, GuardExit, LinkAbort)
+		ex (sp), hl		; HL = the wrapper's return; the stack: HL, UniDOS's return
+		ld (w_ret), hl
+		push de
+		push bc			; the stack: BC, DE, HL, UniDOS's return
+		ld hl, 0
+		add hl, sp
+		ld (w_asp), hl
+		ld hl, GuardExit
+		push hl
+		ld hl, (w_ret)
+		push hl			; the stack: wrapper, GuardExit, BC, DE, HL, UniDOS's return
+		ld hl, 8
+		add hl, sp
+		push de
+		ld e, (hl)
+		inc hl
+		ld d, (hl)
+		ex de, hl		; HL as it came
+		pop de
+		ret
+GuardExit	inc sp			; (the wrapper's "jp Leave" returns here: the kept BC, DE, HL dropped;
+		inc sp			; no register or flag changed)
+		inc sp
+		inc sp
+		inc sp
+		inc sp
+		ret
+; LinkAbort: the Pi didn't answer in time (or what came isn't a frame): the entry is given up.
+; The link is marked given up (short waits until the Pi's HELLO comes again), BC, DE, HL as they
+; came, the state back, and the answer to UniDOS: done by this driver, failed, quietly.
+LinkAbort	ld hl, (w_asp)
+		ld sp, hl
+		ld a, 2			; (2: given up; the waits are short until the Pi's HELLO comes)
+		ld (w_nolink), a
+		xor a
+		ld (w_hello), a
+		pop bc
+		pop de
+		pop hl
+		call Leave
+		ld a, #99		; DSK_ERR_UNSUPPORTED_DRIVE, quiet (a code with bit 6 set is a controller error to UniDOS: it asks Retry, Ignore or Cancel?)
+		or a			; NZ
+		scf
+		ret
 Enter
 Leave		push af
 		push bc
@@ -305,24 +356,25 @@ sa_mark		push hl			; Z if the byte after the state at HL is the mark
 		cp STATE_MARK
 		ret
 
-; ---- the devices (categories): name (bit 7 on the last letter), 0, number, the store prefix (the
+; ---- the devices (categories): name (bit 7 on the last letter; 4 letters or fewer: UniDOS's device list call gives
+; every name in the machine 63 bytes between them), 0, number, the store prefix (the
 ; tag a folder's file goes under, 0-ended), the root file list (dw), the root folder list (dw)
-Devices		db "GRAPHIC", "S" + #80, 0, 0
+Devices		db "GF", "X" + #80, 0, 0		; <--- CHANGED (was GFX: every device name is 4 letters or fewer now)
 		db "GRAPHICS", 0
 		dw FilesNone, FoldersNone
-		db "SPEEC", "H" + #80, 0, 1
+		db "SPC", "H" + #80, 0, 1		; <--- CHANGED (was SPEECH)
 		db "SPEECH", 0
 		dw FilesNone, FoldersNone
-		db "MUSI", "C" + #80, 0, 2
+		db "MU", "S" + #80, 0, 2		; <--- CHANGED (was MUSIC)
 		db "MUSIC", 0
 		dw FilesNone, FoldersMusic
 		db "P", "I" + #80, 0, 3
 		db "", 0
 		dw FilesNone, FoldersNone
-		db "STREAME", "R" + #80, 0, 4
+		db "STR", "M" + #80, 0, 4		; <--- CHANGED (was STREAMER)
 		db "STREAMER", 0
 		dw FilesNone, FoldersNone
-		db "ZOSCI", "I" + #80, 0, 5	; <--- NEW
+		db "ZS", "C" + #80, 0, 5		; <--- CHANGED (was ZOSCII)
 		db "ZOSCII", 0			; <--- NEW
 		dw FilesNone, FoldersNone	; <--- NEW
 		db 0
@@ -336,7 +388,7 @@ DevDesc		db "Pi graphics (VDP", ")" + #80
 		db "Pi ZOSCI", "I" + #80	; <--- NEW
 DescNoLink	db "Speech: SSA-1 / DK'tronic", "s" + #80
 ; kinds: 1 the device itself (written: its stream; read: its events), 10 a store file (PUT in
-; parts; GET on read), 12 GRAPHICS:'s configuration
+; parts; GET on read), 12 GFX:'s configuration	; <--- CHANGED
 FilesNone	db 0
 FoldersNone	db 0
 FoldersMusic	db "MP3        "	; MP3 files
@@ -367,7 +419,7 @@ Node_Void	ret
 ; Init_HaveRTC ...): none - so 0. (A handed back as it came in can read as "has NVRAM / RTC", and
 ; UniDOS then uses the node's NVRAM and RTC entries, which aren't there.)
 ; The scratch is cleared (nothing open, HELLO not sent), and the link looked for: with no
-; CPC-CPLink (or in an emulator without one) its status reads #FF, and only SPEECH: is offered.
+; CPC-CPLink (or in an emulator without one) its status reads #FF, and only SPCH: is offered.	; <--- CHANGED
 Node_Init	push bc
 		push hl
 		ld hl, WORK
@@ -416,9 +468,19 @@ cd_skip		ld a, (de)
 		inc de
 		or a
 		jr nz, cd_skip
-		ld a, (w_nolink)	; no link: only SPEECH: (1)
+		ld a, (w_nolink)	; no link: only SPCH: (1)	; <--- CHANGED
 		or a
 		jr z, cd_have
+		push bc			; <--- NEW: looked for again (the Pi may have come up since, or a call
+		ld bc, LINK_STAT	; <--- NEW   was given up): there again when its status isn't #FF
+		in a, (c)		; <--- NEW
+		pop bc			; <--- NEW
+		inc a			; <--- NEW
+		jr z, cd_still		; <--- NEW
+		ld a, 2			; <--- NEW   (not known to be the Pi yet: short waits until its HELLO)
+		ld (w_nolink), a	; <--- NEW
+		jr cd_have		; <--- NEW
+cd_still				; <--- NEW
 		ld a, (de)
 		cp 1
 		jr nz, cd_none
@@ -482,8 +544,8 @@ SetChan		push hl
 		pop bc
 		pop hl
 		ret
-; ChanDev: the device whose channel w_dev uses -> A (STREAMER: GRAPHICS's: the VDP's commands
-; go on the channel GRAPHICS: opened)
+; ChanDev: the device whose channel w_dev uses -> A (STRM: GRAPHICS's: the VDP's commands	; <--- CHANGED
+; go on the channel GFX: opened)	; <--- CHANGED
 ChanDev		ld a, (w_dev)
 		cp 4
 		ret nz
@@ -905,7 +967,7 @@ rl_none		or 1			; NZ
 		ret
 
 ; FindFile: HL the normalized name (11 characters), DE the path -> Z and A = the kind: at the root
-; of GRAPHICS:, SPEECH:, MUSIC: and STREAMER: any name is the device itself (1; GRAPHICS: 12); in a
+; of GFX:, SPCH:, MUS: and STRM: any name is the device itself (1; GFX: 12); in a	; <--- CHANGED
 ; folder (or PI:'s root), 10 - a store file, TAG made
 FindFile	push de
 		push bc
@@ -918,7 +980,7 @@ FindFile	push de
 		pop bc
 		pop de
 		or a
-		ld a, 12		; GRAPHICS: its configuration
+		ld a, 12		; GFX: its configuration	; <--- CHANGED
 		jr z, ff_dev
 		ld a, 1
 ff_dev		cp a			; Z
@@ -931,20 +993,61 @@ ff_tag		pop bc
 		ret
 
 ; ---- the link: a byte out, a byte in (waiting), a frame out, a frame's header in
+; A wait ends after about 1.7 seconds with no room / nothing to read: LinkAbort (it was for ever,	; <--- NEW
+; and a machine with no Pi on the link, or a bus that reads other than #FF there, stopped here)	; <--- NEW
+; LinkPatience: how long a wait may be: A = 2, DE = 0 (two waits of 65536 looks: about 1.7 seconds)	; <--- NEW
+; while the Pi has been answering; A = 1, DE = #3000 (about 0.16 seconds) after a call was given up	; <--- NEW
+; (w_nolink 2), until the Pi's HELLO comes again - so a machine with no Pi loses a moment a call,	; <--- NEW
+; and a Pi that comes up later is found at the next use						; <--- NEW
+LinkPatience	ld a, (w_nolink)	; <--- NEW
+		or a			; <--- NEW
+		ld a, 2			; <--- NEW
+		ld de, 0		; <--- NEW
+		ret z			; <--- NEW
+		dec a			; <--- NEW
+		ld d, #30		; <--- NEW
+		ret			; <--- NEW
 LinkOut		push bc
+		push de			; <--- NEW
+		push hl			; <--- NEW
+		call LinkPatience	; <--- NEW: A = the waits, DE = the first one's length
+		ld h, a			; <--- NEW
 		ld bc, LINK_STAT
 lo_wait		in a, (c)
 		bit 1, a
-		jr z, lo_wait
+		jr nz, lo_go		; <--- CHANGED (was jr z, lo_wait)
+		dec de			; <--- NEW
+		ld a, d			; <--- NEW
+		or e			; <--- NEW
+		jr nz, lo_wait		; <--- NEW
+		dec h			; <--- NEW
+		jr nz, lo_wait		; <--- NEW
+		jp LinkAbort		; <--- NEW
+lo_go		pop hl			; <--- NEW
+		pop de			; <--- NEW
 		dec c			; the data port
 		out (c), l		; (L the byte: see FrameByte)
 		pop bc
 		ret
 LinkIn		push bc
+		push de			; <--- NEW
+		push hl			; <--- NEW
+		call LinkPatience	; <--- NEW
+		ex de, hl		; <--- NEW: HL the count
+		ld e, a			; <--- NEW
 		ld bc, LINK_STAT
 li_wait		in a, (c)
 		bit 0, a
-		jr z, li_wait
+		jr nz, li_go		; <--- CHANGED (was jr z, li_wait)
+		dec hl			; <--- NEW
+		ld a, h			; <--- NEW
+		or l			; <--- NEW
+		jr nz, li_wait		; <--- NEW
+		dec e			; <--- NEW
+		jr nz, li_wait		; <--- NEW
+		jp LinkAbort		; <--- NEW
+li_go		pop hl			; <--- NEW
+		pop de			; <--- NEW
 		dec c
 		in a, (c)
 		pop bc
@@ -1008,9 +1111,21 @@ tl_1		ld a, (hl)
 tl_e		pop hl
 		ret
 ; ReadHeader: wait for a frame (hunting for A5), its header into w_hdr, w_left = its length
-ReadHeader	call LinkIn
+ReadHeader	push bc			; <--- NEW: 4096 bytes with no A5 among them aren't the Pi's: LinkAbort
+		ld bc, 4096		; <--- NEW   (256 after a call was given up)
+		ld a, (w_nolink)	; <--- NEW
+		or a			; <--- NEW
+		jr z, rh_hunt		; <--- NEW
+		ld bc, 256		; <--- NEW
+rh_hunt		call LinkIn		; <--- CHANGED (was ReadHeader call LinkIn)
 		cp #A5
-		jr nz, ReadHeader
+		jr z, rh_found		; <--- CHANGED (was jr nz, ReadHeader)
+		dec bc			; <--- NEW
+		ld a, b			; <--- NEW
+		or c			; <--- NEW
+		jr nz, rh_hunt		; <--- NEW
+		jp LinkAbort		; <--- NEW
+rh_found	pop bc			; <--- NEW
 		push hl
 		push bc
 		ld hl, w_hdr
@@ -1044,6 +1159,12 @@ ListTxt		db "LIST", 0
 SayHello	ld a, (w_hello)
 		or a
 		ret nz
+		push bc			; <--- NEW: nothing on the link (its status reads #FF): given up at once
+		ld bc, LINK_STAT	; <--- NEW
+		in a, (c)		; <--- NEW
+		pop bc			; <--- NEW
+		inc a			; <--- NEW
+		jp z, LinkAbort		; <--- NEW
 		push hl
 		push de
 		push bc
@@ -1058,6 +1179,8 @@ SayHello	ld a, (w_hello)
 		call FrameEnd
 		call ReadHeader		; the Pi's HELLO
 		call SkipFrame
+		xor a			; <--- NEW: the Pi is there
+		ld (w_nolink), a	; <--- NEW
 		ld a, 1
 		ld (w_hello), a
 		pop bc
@@ -1330,7 +1453,7 @@ ow_top		ld a, d
 		jp z, ow_done
 		ld a, (w_file)
 		cp 12
-		jp z, ow_config		; GRAPHICS: its configuration's lines
+		jp z, ow_config		; GFX: its configuration's lines	; <--- CHANGED
 		cp 10
 		jp z, ow_patterns	; a store file: PUT in parts (its bytes as they are: no opcodes)
 		ld a, (hl)
@@ -1338,12 +1461,12 @@ ow_top		ld a, d
 		jp nc, ow_op		; the node's opcodes (80 up): in a device's stream, then the dispatch again
 		ld a, (w_dev)
 		cp 2
-		jp z, ow_line		; MUSIC: a line a request
+		jp z, ow_line		; MUS: a line a request	; <--- CHANGED
 		cp 5			; <--- NEW
-		jp z, ow_line		; ZOSCII: the same (80 OPEN zoscii first)	; <--- NEW
+		jp z, ow_line		; ZSC: the same (80 OPEN zoscii first)	; <--- NEW
 		cp 1
-		jr nz, ow_cmd		; GRAPHICS: the VDP stream
-		ld a, (w_tgt)		; SPEECH: by its target
+		jr nz, ow_cmd		; GFX: the VDP stream	; <--- CHANGED
+		ld a, (w_tgt)		; SPCH: by its target	; <--- CHANGED
 		cp 2
 		jp z, ow_raw		; the Pi's votrax: the bytes as DATA
 		jp ow_speech		; a card
@@ -1726,7 +1849,7 @@ ol_4		call FrameEnd
 		pop hl
 		jp ow_done
 ; HdrSkip: HL a write, DE its length -> Z if it starts with an AMSDOS header (128 bytes or more,
-; bytes 67-68 the sum of 1-66) written to a device itself (GRAPHICS:, STREAMER:, SPEECH:, MUSIC:)
+; bytes 67-68 the sum of 1-66) written to a device itself (GFX:, STRM:, SPCH:, MUS:)	; <--- CHANGED
 ; - not a store file
 HdrSkip		ld a, (w_file)
 		cp 10
@@ -1763,7 +1886,7 @@ hs_3		pop bc
 		ret
 hs_no		or 1
 		ret
-; ow_config: GRAPHICS:'s configuration - lines gathered at TAG (up to 47 characters; only printable
+; ow_config: GFX:'s configuration - lines gathered at TAG (up to 47 characters; only printable	; <--- CHANGED
 ; characters kept);
 ; each line, at its CR (or the close), is the text that opens the Pi's VDP: "vdp profile=v9990
 ; vsync=1". The VDP's channel open before is closed first. A .cfg copied there sets the display
@@ -1794,7 +1917,7 @@ oc_full		pop de
 ow_cfgnext	jp ow_top
 oc_line		call CfgLine
 		jp ow_top
-; CfgLine: the line at TAG (w_cfgn characters; none: nothing) opens GRAPHICS:'s channel
+; CfgLine: the line at TAG (w_cfgn characters; none: nothing) opens GFX:'s channel	; <--- CHANGED
 CfgLine		ld a, (w_cfgn)
 		or a
 		ret z
@@ -1864,7 +1987,7 @@ Node_OutClose	call IsOurs
 		call z, PatLast		; a store file: its last part
 		ld a, (w_file)
 		cp 12
-		call z, CfgLine		; GRAPHICS: a last line with no CR
+		call z, CfgLine		; GFX: a last line with no CR	; <--- CHANGED
 		xor a
 		ld (w_file), a
 		scf

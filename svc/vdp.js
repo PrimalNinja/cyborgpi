@@ -315,7 +315,7 @@ module.exports = function(service, cfg)
 		d.viewer({ open: d.key, kind: 'vdp', profile: strProfile, width: d.p.width, height: d.p.height, machine: ch.s.machine });
 		d.timer = setInterval(function() { d.tick(); }, Math.round(1000 / d.p.rate));
 		// the profile's installed assets: the store's GRAPHICS/<PROFILE>/PATTERNS, TILES, LAYER2, PALETTE
-		// (put there by an installer through Streamer's GRAPHICS:V9990/... paths, or from a PC) loaded now
+		// (put there by an installer through Streamer's GFX:V9990/... paths, or from a PC) loaded now
 		var strFolder = { v9938: 'V9938', v9990: 'V9990', zxn: 'ZXNEXT', md: 'MD' }[strProfile] || 'PINATIVE';
 		var strBase = path.join(cfg.STORE, ch.s.machine, 'GRAPHICS', strFolder);
 		var fnLoad = function(strName_a, fnWith_a) { var f = path.join(strBase, strName_a); if (fs.existsSync(f)) { try { fnWith_a(fs.readFileSync(f)); } catch (e) { ch.s.evt(ch.n, 'ERR asset ' + strName_a + ' ' + e.message); } } };

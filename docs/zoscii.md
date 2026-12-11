@@ -73,7 +73,7 @@ there so the two ends can be compared.
 
 ## From BASIC on a CPC (cyborgpi)
 
-cyborgpi has a device for it, `ZOSCII:` (so `MUSIC:` keeps its own channel): the device's channel
+cyborgpi has a device for it, `ZSC:` (so `MUS:` keeps its own channel): the device's channel
 opened to `zoscii`, then a line a request, the answer read back.
 
 - **BASIC5** has commands that do this (its ROM D): `KEY CHAIN`, `KEY RESTORE`, `KEY LIST`,
@@ -82,7 +82,7 @@ opened to `zoscii`, then a line a request, the answer read back.
 - **Any BASIC** (BASIC 1.1 too) can drive it as `clients/unidos/examples/ZOSCII.BAS` does:
 
 ```
-OPENOUT "ZOSCII:CMD": o$="zoscii": PRINT #9,CHR$(&80)+CHR$(LEN(o$))+o$;: CLOSEOUT
-OPENOUT "ZOSCII:CMD": PRINT #9,"CHAIN HtT MSG.TXT MSG.ZSC SMALL.KEY BIG.KEY": CLOSEOUT
-OPENIN "ZOSCII:A": LINE INPUT #9,a$: CLOSEIN
+OPENOUT "ZSC:CMD": o$="zoscii": PRINT #9,CHR$(&80)+CHR$(LEN(o$))+o$;: CLOSEOUT
+OPENOUT "ZSC:CMD": PRINT #9,"CHAIN HtT MSG.TXT MSG.ZSC SMALL.KEY BIG.KEY": CLOSEOUT
+OPENIN "ZSC:A": LINE INPUT #9,a$: CLOSEIN
 ```

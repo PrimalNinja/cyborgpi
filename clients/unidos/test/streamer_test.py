@@ -2,8 +2,8 @@
 # #C000 on a Z80 core (the z80 Python module: pip install z80), its entries called the way UniDOS calls them (the normalized path at DE
 # as UniDOS makes it: a count byte, then 11-character names), the CPLink's ports (&FD80 data,
 # &FD81 status) bridged to a cosd started on a TCP link, the speech cards' ports answered here.
-# The devices: GRAPHICS (the display's configuration: a line opens the VDP), STREAMER (the VDP's
-# commands on that channel; read: its events), SPEECH (85 TARGET, then the bytes), MUSIC (a line a
+# The devices: GFX (the display's configuration: a line opens the VDP), STRM (the VDP's
+# commands on that channel; read: its events), SPCH (85 TARGET, then the bytes), MUS (a line a
 # request, its folders), PI (the Pi's store as files). Any name at a device's root is the device.
 #   python3 clients/unidos/test/streamer_test.py      (needs node and the z80 module; COS_PI= another cosd's folder)
 # (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
@@ -81,30 +81,30 @@ NAME, PATH, BUF, DATA = 0x5300, 0x5200, 0x6100, 0x6200
 ROOT = path_at(PATH, [])
 
 # ---- the categories by name; a foreign number refused; the names and status
-for n, want in (('GRAPHICS', 0), ('SPEECH', 1), ('MUSIC', 2), ('PI', 3), ('STREAMER', 4), ('graphics', 0), ('Streamer', 4)):
+for n, want in (('GFX', 0), ('SPCH', 1), ('MUS', 2), ('PI', 3), ('STRM', 4), ('ZSC', 5), ('gfx', 0), ('Strm', 4)):
     m.set_memory_block(0x5000, n[:-1].encode() + bytes([ord(n[-1]) | 0x80]))
     r = call('CheckDrive', a=0x33, hl=0x5000, bc=len(n))
     check('CheckDrive %s: device %d' % (n, want), r['c'] and r['a'] == want, r)
 m.set_memory_block(0x5000, b'XY' + bytes([ord('Z') | 0x80])); r = call('CheckDrive', a=0x33, hl=0x5000, bc=3)
 check('CheckDrive XYZ: not ours, A kept', (not r['c']) and r['a'] == 0x33, r)
 r = call('GetStatus', a=7); check('GetStatus of a foreign number: not ours', not r['c'], r)
-r = call('GetStatus', a=0); check('GetStatus GRAPHICS: a stream, the new API', r['c'] and r['a'] == 0x31, r)
-r = call('GetName', a=2, de=0x5100); check('GetName MUSIC', mem(0x5100, 5) == b'MUSI' + bytes([ord('C') | 0x80]), mem(0x5100, 5))
+r = call('GetStatus', a=0); check('GetStatus GFX: a stream, the new API', r['c'] and r['a'] == 0x31, r)
+r = call('GetName', a=2, de=0x5100); check('GetName MUS', mem(0x5100, 3) == b'MU' + bytes([ord('S') | 0x80]), mem(0x5100, 3))
 
-# ---- the roots: GRAPHICS lists nothing; MUSIC its ten type folders
+# ---- the roots: GFX lists nothing; MUS its ten type folders
 r = call('Examine', a=0, hl=0, de=ROOT)
 names = []
 for i in range(10):
     r = call('ExamineNext', a=0, hl=NAME, de=ROOT)
     if r['z']: names.append((mem(NAME, 11).decode('latin1').strip(), 'dir' if r['a'] & 0x10 else 'file'))
     else: break
-check('GRAPHICS: lists nothing', names == [], names)
+check('GFX: lists nothing', names == [], names)
 r = call('Examine', a=2, hl=0, de=ROOT); names = []
 for i in range(14):
     r = call('ExamineNext', a=2, hl=NAME, de=ROOT)
     if r['z']: names.append(mem(NAME, 11).decode('latin1').strip())
     else: break
-check('MUSIC: lists its ten type folders', 'SID' in names and 'GME' in names and len(names) == 10, names)
+check('MUS: lists its ten type folders', 'SID' in names and 'GME' in names and len(names) == 10, names)
 
 # ---- an asset: SAVE into PI:GRAPHICS/V9990/PATTERNS -> PUT GRAPHICS/V9990/PATTERNS on the Pi's store (in
 # parts) - the tag the Pi's v9990 profile loads its patterns from
@@ -142,17 +142,17 @@ for i in range(6):
     else: break
 check('CAT V9990/: PATTERNS 256', entries == [('PATTERNS', 256)], entries)
 
-# ---- GRAPHICS: a configuration line (as a .cfg copied there) opens the VDP; STREAMER: takes its
-# commands; the installed PATTERNS are the display's; a sprite moves; STREAMER: read gives the events
+# ---- GFX: a configuration line (as a .cfg copied there) opens the VDP; STRM: takes its
+# commands; the installed PATTERNS are the display's; a sprite moves; STRM: read gives the events
 m.set_memory_block(NAME, nm('V9990   CFG')); r = call('OutOpen', a=0, hl=NAME, de=ROOT)
-check('OutOpen GRAPHICS:V9990.CFG (any name: the device)', r['c'] and r['z'], r)
+check('OutOpen GFX:V9990.CFG (any name: the device)', r['c'] and r['z'], r)
 txt = b'vdp profile=v9990 vsync=1\r\n'; m.set_memory_block(DATA, txt); sent[:] = b''
 r = call('OutWrite', a=0, hl=DATA, de=len(txt))
 r = call('OutClose', a=0)
 chg = mem(0xB180 + 20, 1)[0]
 check('the line opened the VDP, the version byte after it', chg > 0 and b'OPEN vdp profile=v9990 vsync=1' in bytes(sent) and bytes(sent)[-8:-1] == bytes([0xA5, chg, 4, 0, 1, 0, 1]), bytes(sent)[-20:])
 m.set_memory_block(NAME, nm('CMD')); r = call('OutOpen', a=4, hl=NAME, de=ROOT)
-check('OutOpen STREAMER: (its channel GRAPHICS:\'s)', r['c'] and r['z'] and mem(0xB191, 1)[0] == chg, (r, mem(0xB191, 1)))
+check('OutOpen STRM: (its channel GFX:\'s)', r['c'] and r['z'] and mem(0xB191, 1)[0] == chg, (r, mem(0xB191, 1)))
 def w16(v): return struct.pack('<h', v)
 cmds = bytes([1]) + w16(1) + w16(1) + w16(10) + w16(10) + bytes([1]) + bytes([5]) + w16(1) + w16(64) + w16(0) + bytes([6]) + w16(1) + bytes([4]) + bytes([0x7F])
 m.set_memory_block(DATA, cmds); sent[:] = b''
@@ -174,10 +174,10 @@ for i in range(300):
         call('InClose', a=4); m.set_memory_block(NAME, nm('EVENTS')); call('InOpen', a=4, hl=NAME, de=ROOT); continue
     line = mem(BUF, r['de']).decode('latin1'); lines.append(line)
     if line.startswith('EDGE 1 1'): break
-check('STREAMER: read: V lines then EDGE 1 1 (the sprite used installed pattern 1)', any(l.startswith('EDGE 1 1') for l in lines) and any(l.startswith('V ') for l in lines), lines[-2:])
+check('STRM: read: V lines then EDGE 1 1 (the sprite used installed pattern 1)', any(l.startswith('EDGE 1 1') for l in lines) and any(l.startswith('V ') for l in lines), lines[-2:])
 r = call('InClose', a=4)
 
-# ---- SPEECH: (any name: the device) 85 TARGET 0 (SSA1) then allophones to &FBEE; TARGET 1 to &FBFE; TARGET 2 and OPEN votrax: DATA
+# ---- SPCH: (any name: the device) 85 TARGET 0 (SSA1) then allophones to &FBEE; TARGET 1 to &FBFE; TARGET 2 and OPEN votrax: DATA
 m.set_memory_block(NAME, nm('CMD')); r = call('OutOpen', a=1, hl=NAME, de=ROOT)
 m.set_memory_block(DATA, bytes([0x85, 0, 27, 7, 55, 3, 200])); r = call('OutWrite', a=1, hl=DATA, de=7)
 check('SPEECH TARGET 0: allophones out of &FBEE, the bad one masked', speech[0xFBEE] == [27, 7, 55, 3, 8], speech[0xFBEE])
@@ -189,12 +189,12 @@ m.set_memory_block(DATA, bytes([0x1b, 0x07, 0x83])); r = call('OutWrite', a=1, h
 check('SPEECH TARGET 2 (VOTRAX on the Pi): the phoneme bytes as one DATA frame', chv > 0 and bytes(sent)[:6] == bytes([0xA5, chv, 4, 0, 3, 0]), (chv, bytes(sent)[:10]))
 r = call('OutClose', a=1)
 
-# ---- MUSIC: (any name: the device) OPEN audio, a line a request, the answer read back
+# ---- MUS: (any name: the device) OPEN audio, a line a request, the answer read back
 m.set_memory_block(NAME, nm('CMD')); r = call('OutOpen', a=2, hl=NAME, de=ROOT)
 t2 = b'audio'; m.set_memory_block(DATA, bytes([0x80, len(t2)]) + t2); r = call('OutWrite', a=2, hl=DATA, de=2 + len(t2))
 chm = mem(0xB191, 1)[0]; sent[:] = b''
 m.set_memory_block(DATA, b'STATUS\r\n'); r = call('OutWrite', a=2, hl=DATA, de=8)
-check('MUSIC: a line is one REQ without its CR LF', chm > 0 and bytes(sent)[:6] == bytes([0xA5, chm, 2, 2, 6, 0]) and bytes(sent)[6:12] == b'STATUS', bytes(sent)[:14])
+check('MUS: a line is one REQ without its CR LF', chm > 0 and bytes(sent)[:6] == bytes([0xA5, chm, 2, 2, 6, 0]) and bytes(sent)[6:12] == b'STATUS', bytes(sent)[:14])
 r = call('OutClose', a=2)
 m.set_memory_block(NAME, nm('EVENTS')); r = call('InOpen', a=2, hl=NAME, de=ROOT); got = ''
 for i in range(20):
@@ -202,7 +202,7 @@ for i in range(20):
     if r['de'] == 0:            # nothing waiting: the end of this OPENIN's events (BASIC: OPENIN again)
         call('InClose', a=2); m.set_memory_block(NAME, nm('EVENTS')); call('InOpen', a=2, hl=NAME, de=ROOT); continue
     if line.startswith('OK idle') or line.startswith('OK playing'): got = line; break
-check("MUSIC: STATUS's answer on EVENTS", got.startswith('OK'), got or line)
+check("MUS: STATUS's answer on EVENTS", got.startswith('OK'), got or line)
 r = call('InClose', a=2)
 
 # ---- PI: a file at the root and in a folder; CAT of the folder

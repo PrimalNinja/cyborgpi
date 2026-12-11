@@ -3,7 +3,7 @@
 **Read model.md first.** This document describes svc/vdp.js as it is in this archive: the first
 set of opcodes, and a display's assets loaded from `GRAPHICS/<PROFILE>/...` in the store. The design
 has moved on from both: assets are a game's (`pi:<gamename>/`, sprite files in its R and S folders),
-the display is chosen through the dumb device `graphics:` and commands go to one command line. The
+the display is chosen through the dumb device `gfx:` and commands go to one command line. The
 sprite-file opcodes (10-1F and after) are listed in clients/unidos/docs/streamer.md; the vdp.js that
 has them is not in this archive. "RTG:V9990/CMD" paths below are cyborgpi's old device names.
 

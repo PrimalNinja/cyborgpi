@@ -8,38 +8,38 @@ writes and reads them like files.
 
 ## The devices
 
-Any file name on GRAPHICS:, STREAMER:, SPEECH: or MUSIC: is the device itself, so a copy to it
-works: `|COPY,"balls.cfg","graphics:balls.cfg"`. (UniDOS needs a name: a copy to the bare
-`graphics:` is Bad command.)
+Any file name on GFX:, STRM:, SPCH: or MUS: is the device itself, so a copy to it
+works: `|COPY,"balls.cfg","gfx:balls.cfg"`. (UniDOS needs a name: a copy to the bare
+`gfx:` is Bad command.)
 
 ```
-   GRAPHICS:  the display's configuration. Each line written is the text that opens the Pi's
+   GFX:  the display's configuration. Each line written is the text that opens the Pi's
               VDP: "vdp profile=v9990 vsync=1 game=BALLS". A .cfg copied there sets the display
               (the channel open before is closed first).
-   STREAMER:  the stateful side. Written: the VDP's command bytes (below #80) and the node's own
-              (#80 up), on the channel GRAPHICS: opened. Read: its events and answers, a line each.
-   SPEECH:    a live endpoint: 85 TARGET n first (0 SSA-1 card, 1 dk'tronics card, 2 VOTRAX on
+   STRM:  the stateful side. Written: the VDP's command bytes (below #80) and the node's own
+              (#80 up), on the channel GFX: opened. Read: its events and answers, a line each.
+   SPCH:    a live endpoint: 85 TARGET n first (0 SSA-1 card, 1 dk'tronics card, 2 VOTRAX on
               the Pi), then the bytes: allophones to a card, or SC-01 phonemes to the Pi.
-   MUSIC:     a live endpoint: 80 OPEN "audio" first, then a line a request to the Pi's audio
+   MUS:     a live endpoint: 80 OPEN "audio" first, then a line a request to the Pi's audio
               service (PLAY tag, STOP, VOL n, STATUS); read: the answers.
-   ZOSCII:    the same for the Pi's zoscii service (80 OPEN "zoscii" first; Cyborg Pi's
-              docs/zoscii.md): BASIC5's KEY commands use it, and MUSIC: keeps its own channel.
+   ZSC:    the same for the Pi's zoscii service (80 OPEN "zoscii" first; Cyborg Pi's
+              docs/zoscii.md): BASIC5's KEY commands use it, and MUS: keeps its own channel.
    PI:path    the Pi's tagged store as files (SAVE, LOAD, CAT, OPENOUT, OPENIN, |COPY); a folder
               is a tag's /. LOAD"pi:" makes it the current drive.
 ```
 
 How they fit the design (Cyborg Pi's docs/model.md):
 
-- **GRAPHICS:, SPEECH: and MUSIC: are dumb devices.** They keep nothing. GRAPHICS: only points at
+- **GFX:, SPCH: and MUS: are dumb devices.** They keep nothing. GFX: only points at
   a video device, and is how that device is configured.
-- **STREAMER: is the command line**, the one place stateful commands go, whichever video device
-  GRAPHICS: set up.
+- **STRM: is the command line**, the one place stateful commands go, whichever video device
+  GFX: set up.
 - **PI: is the filesystem**, a root folder on the Pi. A game's assets are the folder named after
   the game (`pi:balls/...`, its sprite files in `pi:balls/r` and `pi:balls/s`); anything else kept
   there is just files. Nothing inside the root is policed and a path cannot leave it.
 - **Not there yet:** the Pi's drives (its volumes) under PI:, a sound device that plays what is
   copied to it, a copy done on the Pi when both ends are on the Pi, and the Pi's shell as a device.
-  MUSIC: is still a line-a-request device with folders by type.
+  MUS: is still a line-a-request device with folders by type.
 
 BASIC's OPENOUT / OPENIN / CLOSEOUT / CLOSEIN only choose the stream; nothing opens or closes on
 the Pi by them. A SAVE's or a copy's AMSDOS header written to a device itself is passed over;
@@ -47,7 +47,7 @@ one written into PI: is kept as part of the file.
 
 ## The node's opcodes
 
-Written into STREAMER:, SPEECH: or MUSIC: like any command:
+Written into STRM:, SPCH: or MUS: like any command:
 
 ```
    80 OPEN len8 text   the device's channel to the service named; the answer OK n (or ERR) read
@@ -56,12 +56,12 @@ Written into STREAMER:, SPEECH: or MUSIC: like any command:
    82 RESET            closed, HELLO said again at the next OPEN
    83 LIST             the Pi's services as lines to read back
    84 END              an asset's last part sent now
-   85 TARGET n         SPEECH: 0 SSA-1, 1 dk'tronics, 2 VOTRAX
+   85 TARGET n         SPCH: 0 SSA-1, 1 dk'tronics, 2 VOTRAX
 ```
 
 ## The VDP's commands
 
-Below #80 every byte written to STREAMER: is the VDP's (cyborgos-vdp.md section 4): each command
+Below #80 every byte written to STRM: is the VDP's (cyborgos-vdp.md section 4): each command
 goes as one DATA frame (a command cut by a PRINT's end: its first part goes, the rest with the
 next PRINT). Words are low byte first. The node knows each command's length:
 
@@ -103,7 +103,7 @@ makes a .SPR from a PNG sheet.
 
 ## Reading back
 
-OPENIN on STREAMER:, SPEECH: or MUSIC:, then LINE INPUT #9: an event or an answer a line (V n,
+OPENIN on STRM:, SPCH: or MUS:, then LINE INPUT #9: an event or an answer a line (V n,
 HIT a b, EDGE id side, DIED id, DONE id, HITS k r a b ..., TOUCH a b t, OK ..., ERR ...).
 
 - **The OPENIN waits** for one line.
@@ -111,7 +111,7 @@ HIT a b, EDGE id side, DIED id, DONE id, HITS k r a b ..., TOUCH a b t, OK ..., 
   never waits on the link for a line that may not come. To read on, CLOSEIN and OPENIN again.
 
 ```
-   100 OPENIN "streamer:x"
+   100 OPENIN "strm:x"
    110 LINE INPUT #9,e$: IF LEFT$(e$,4)<>"HITS" THEN 110
    120 CLOSEIN
 ```
@@ -127,4 +127,4 @@ the first frame.
 ## Build and install
 
 build/build.bat (sjasmplus) makes build/cyborgpi.rom, 16K. Put it in a ROM slot as any UniDOS
-node; |DRIVE lists GRAPHICS, STREAMER, SPEECH, MUSIC, ZOSCII and PI.
+node; |DRIVE lists GFX, STRM, SPCH, MUS, ZSC and PI.

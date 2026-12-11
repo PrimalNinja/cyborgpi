@@ -24,6 +24,33 @@ Packaging rule (what goes in the archive)
 History (newest first)
 ======================
 
+20261211-2
+  - cyborgpi.rom: the devices have short names: GFX (was GRAPHICS), SPCH (was SPEECH), MUS (was MUSIC),
+    STRM (was STREAMER), ZSC (was ZOSCII); PI is as it was. UniDOS's device list call gives every device
+    name in the machine 63 bytes between them, and the six long names took 35: with other devices fitted
+    the list overran (the machine reset at start-up with UniTools, and at |DRIVE).
+    The ROM's own name (STREAMER) and the folders on the Pi's store (GRAPHICS/, MUSIC/ ...) are as they were.
+  - The docs, the examples and the tests under clients/unidos use the new names.
+  - BASIC5 has to be the build that uses the new names too (its sprite, ZOSCII and MUSIC commands open
+    these devices by name).
+
+20261211-1
+  - cyborgpi.rom (clients/unidos/src/streamer.asm): with the ROM fitted and no Pi answering,
+    a call into it never came back. It waited for ever for room on the link, for a byte from
+    it, and for the Pi's HELLO; on a bus that reads something other than #FF where the link
+    would be, what it read was taken for frames. Now:
+      . every wait on the link ends: about 1.7 seconds while the Pi has been answering, about
+        0.16 seconds once a call has been given up, until the Pi's HELLO comes again
+      . 4096 bytes with no frame start among them (256 after a give-up) end the call too
+      . a call given up goes back to UniDOS cleanly: BC, DE, HL as they came, a quiet error
+        (#99), no Retry, Ignore or Cancel?
+      . nothing on the link (its status reads #FF) is given up at once, with no wait
+      . the Pi is looked for again at the next use, so one that comes up after the CPC is found
+  - Test for it: clients/unidos/test/nopi.tst (BASIC5's b5run.py with --linkfloat=HEX: no link
+    fitted and its two ports reading as that value). Run for ff, 7f, 00, 03, 02, 01: the
+    machine starts, PRINT TIME$ and |DIR,"PI:" come back, and BASIC goes on.
+  - With a Pi: BASIC5's ztest (55 checks), timetest (TPI) and sndtest (MPI) pass with this ROM.
+
 20261210-1
   - New service: net (svc/net.js), OFF unless cosd is started with the new option --net (or
     --net=a.b.c.d: the Pi's own address to call from and listen on). Without it every request

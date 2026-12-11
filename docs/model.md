@@ -33,7 +33,7 @@ A client sees four kinds of thing on the Pi. They are kept apart.
 
 - Somewhere to send a stream, like PRN: on Windows. A device keeps nothing and knows nothing; what
   is written to it goes to what is behind it.
-- `graphics:<vdp>` is one: a pointer to a video device. It can be configured through itself: a
+- `gfx:<vdp>` is one: a pointer to a video device. It can be configured through itself: a
   line written to it (or a .cfg file copied to it) opens the display, e.g.
   `vdp profile=v9990 vsync=1 game=balls`.
 - Sound is the same idea: copy an mp3 to an audio device (`audio:mp3`, if that is the name it
@@ -57,9 +57,9 @@ A client sees four kinds of thing on the Pi. They are kept apart.
 
 - Stateful commands do not go to the devices. They go to one command line, shared by every device,
   and events and answers are read back from it.
-- So the VDP is chosen once, through `graphics:`. After that a program sends the same commands to
+- So the VDP is chosen once, through `gfx:`. After that a program sends the same commands to
   the same place whichever VDP is behind it.
-- On a CPC today the command line is opened as `STREAMER:` (the VDP's opcodes below #80, cyborgpi's
+- On a CPC today the command line is opened as `STRM:` (the VDP's opcodes below #80, cyborgpi's
   own from #80 up; V, HITS, TOUCH, OK and ERR lines read back).
 
 
@@ -80,7 +80,7 @@ Done:
 
 - `pi:<gamename>/...` as files through cyborgpi: SAVE, LOAD, OPENOUT, OPENIN, |COPY, and CAT
   (since 20261203-2: the store answers `LIST folder/ fmt=cpc` with 16-byte records).
-- `graphics:` as a dumb device that configures the display; `STREAMER:` as the command line.
+- `gfx:` as a dumb device that configures the display; `STRM:` as the command line.
 - The sprite-file commands in cyborgpi (USE, UNUSE, SHOW, HIDE, MOVE, NEXT, FREEZE, HITRULE, UNHIT,
   HITS, ANIMATE, BACK, AUTO, TOUCH, SPEED, STAMP, AREA, HOME): clients/unidos/docs/streamer.md.
 - The shell, from a PC (cosctl) and from NTC BASIC (the examples PI06RUN and PI07TERM).
@@ -96,7 +96,7 @@ Not done, or still as it was before this design:
   used by cyborgpi. On the Pi the store (`~/.cosd/store/<machine>/`, a folder for each machine) and
   the volumes (`/home/cyborgos/<volume>/`, shared by every machine) are two roots; a client is to
   see one tree.
-- **Sound as a dumb device.** `MUSIC:` today takes request lines (PLAY tag, VOL, PAUSE, SEEK ...)
+- **Sound as a dumb device.** `MUS:` today takes request lines (PLAY tag, VOL, PAUSE, SEEK ...)
   and has folders by type under it. A device that plays what is copied to it is not there.
 - **The copy done on the Pi** when both ends are on the Pi.
 - **The shell from BASIC through cyborgpi:** no device for it.

@@ -10,23 +10,23 @@ marked "tested".
 
 ```
    device     what                                                          tested
-   GRAPHICS:  each line written opens the Pi's VDP (the channel before         yes
-              closed); a .cfg copied there: |COPY,"x.cfg","graphics:x.cfg"
-   STREAMER:  written: the VDP's commands (below #80) and the node's            yes
-              opcodes (#80 up) on GRAPHICS:'s channel; read: events and
+   GFX:  each line written opens the Pi's VDP (the channel before         yes
+              closed); a .cfg copied there: |COPY,"x.cfg","gfx:x.cfg"
+   STRM:  written: the VDP's commands (below #80) and the node's            yes
+              opcodes (#80 up) on GFX:'s channel; read: events and
               answers, a line each
-   SPEECH:    85 TARGET n, then allophones to the SSA-1 (&FBEE) or              yes (ports simulated;
+   SPCH:    85 TARGET n, then allophones to the SSA-1 (&FBEE) or              yes (ports simulated;
               dk'tronics (&FBFE) card, or SC-01 phonemes to the Pi's votrax     the Pi live)
-   MUSIC:     80 OPEN audio, then a line a request; read: the answers           yes
-   ZOSCII:    80 OPEN zoscii, then a line a request; read: the answers          yes (BASIC5's tests)
+   MUS:     80 OPEN audio, then a line a request; read: the answers           yes
+   ZSC:    80 OPEN zoscii, then a line a request; read: the answers          yes (BASIC5's tests)
    PI:path    the Pi's store as files: SAVE, LOAD, CAT, OPENOUT, OPENIN,        yes
               |COPY; LOAD"pi:" makes it the current drive
 ```
 
-- **Any name on GRAPHICS:, STREAMER:, SPEECH: or MUSIC:** is the device itself. A SAVE's or
+- **Any name on GFX:, STRM:, SPCH: or MUS:** is the device itself. A SAVE's or
   copy's AMSDOS header written to a device is passed over (bytes 67-68 the sum of 1-66: a
   UniDOS copy marks byte 0). Into PI: a file is written as it comes, header and all.
-- **STREAMER: commands:** each VDP command goes as one DATA frame; the node knows each one's
+- **STRM: commands:** each VDP command goes as one DATA frame; the node knows each one's
   length: 01-0F the first set (SEQ by its count), 10-1E the sprite-file set (USE by its len8),
   20 TILE, 21 TILEROW (its count), 30 TEXT (its len8), 40 / 41 SCROLL, 7F COMMIT; anything
   else a byte at a time (the Pi joins them). A command cut by a PRINT's end goes on with the next.
@@ -34,7 +34,7 @@ marked "tested".
   give the end of the file (so a LINE INPUT never waits on the link for a line that may not
   come). Each line read goes back as credit.
 - **No link:** Init clears the node's scratch and reads the link's status port; if it reads #FF
-  (no CPC-CPLink, or an emulator without one) only SPEECH: is offered, so nothing waits on a link
+  (no CPC-CPLink, or an emulator without one) only SPCH: is offered, so nothing waits on a link
   that isn't there. Init answers carry and A = 0 (no NVRAM, no RTC).
 - **The node's opcodes** (any device's stream): 80 OPEN len text, 81 CLOSE, 82 RESET, 83 LIST,
   84 END, 85 TARGET n.

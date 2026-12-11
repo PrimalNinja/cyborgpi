@@ -8,21 +8,21 @@ Nothing here is built yet.
 ## 0. cyborgpi's devices
 
 ```
-   GRAPHICS:   the display's configuration, as a graphics card's: which VDP and how it's set
+   GFX:   the display's configuration, as a graphics card's: which VDP and how it's set
                up (the Pi's profile and resolution, vsync; the CPC's mode, one screen or two).
-               A .cfg copied there sets it: |COPY,"pi1080.cfg","graphics:"
-   STREAMER:   where the stateful logic is: the commands (section 5), the scene files, the
-               hits read back. The commands go to whichever display GRAPHICS: last set up.
-   SPEECH:     a live endpoint: what's written is spoken at once (|COPY,"intro.txt","speech:")
-   MUSIC:      a live endpoint: what's written is played at once (|COPY,"tune.mp3","music:")
+               A .cfg copied there sets it: |COPY,"pi1080.cfg","gfx:"
+   STRM:   where the stateful logic is: the commands (section 5), the scene files, the
+               hits read back. The commands go to whichever display GFX: last set up.
+   SPCH:     a live endpoint: what's written is spoken at once (|COPY,"intro.txt","spch:")
+   MUS:      a live endpoint: what's written is played at once (|COPY,"tune.mp3","mus:")
    PI:         the Pi's storage as a drive (what STORE: is now): PI:/GAMETITLE/R and S, any
                folders. Made the current drive with LOAD "pi:/..." like any UniDOS device.
 ```
 
-GRAPHICS:'s profile folders (V9990, V9938, ZXNEXT, MD, PINATIVE) and its CMD go: GRAPHICS:
-only configures the display, and the sprite files are in R and S. SPEECH: and MUSIC: are plain
+GFX:'s profile folders (V9990, V9938, ZXNEXT, MD, PINATIVE) and its CMD go: GFX:
+only configures the display, and the sprite files are in R and S. SPCH: and MUS: are plain
 redirection - no setup, no state, an ordinary copy works - and stay so; a controlled music
-engine like the VDP could come later through STREAMER:. UniDOS holds a file's output until it's
+engine like the VDP could come later through STRM:. UniDOS holds a file's output until it's
 closed, so a live endpoint acts at CLOSEOUT (or at the end of a copy).
 
 ## 1. The idea
@@ -66,8 +66,8 @@ hardware sprites.
 
 ## 4. Choosing the VDP
 
-GRAPHICS: is configured once with a .cfg (V9990, V9938, ZXN, MD, the Pi's own, CPC, ASIC, and
-how each is set up). A game ships a .cfg per display. The commands are written to STREAMER:
+GFX: is configured once with a .cfg (V9990, V9938, ZXN, MD, the Pi's own, CPC, ASIC, and
+how each is set up). A game ships a .cfg per display. The commands are written to STRM:
 whatever the display, so the program never names one.
 
 ## 5. The commands

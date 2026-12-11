@@ -10,7 +10,7 @@ control byte at the start of a stream sets what can't be named.
 - The drives: PI:<path> reaching the Pi's disk service (its volumes) as well as the store, as one
   tree; CAT through FIND.
 - Sound as a dumb device: copy an mp3 to it and it plays (`audio:mp3`, if that is its name).
-  MUSIC: today takes request lines and has folders by type.
+  MUS: today takes request lines and has folders by type.
 - A copy done on the Pi when source and destination are both on the Pi (today the bytes come down
   to the CPC and go back up).
 - The Pi's shell (the term and run services) as a device.
@@ -18,8 +18,8 @@ control byte at the start of a stream sets what can't be named.
 
 ## Devices
 
-- SPEECH: named targets in its root - SSA1, DKTRONIC, VOTRAX - so `|COPY,"BYTES.DAT","SPEECH:SSA1"`
-  works with no control bytes. CAT SPEECH: lists them. Plain SPEECH: stays as now (SSA-1, &85 n
+- SPCH: named targets in its root - SSA1, DKTRONIC, VOTRAX - so `|COPY,"BYTES.DAT","SPCH:SSA1"`
+  works with no control bytes. CAT SPCH: lists them. Plain SPCH: stays as now (SSA-1, &85 n
   to change it). Check UniDOS's |COPY to a device opens it with the name and writes through OutWrite.
 - AUDIO (local DACs, no link needed): AMDRUM, AY8912 (samples through the AY), DIGBLAST, MMACHINE,
   ASIC (the Plus's DMA). Named targets in the root, the same as SPEECH. The sample rate: a control
@@ -40,14 +40,14 @@ control byte at the start of a stream sets what can't be named.
 - Device names over 6 letters (GRAPHICS, STREAMER) print out of line in UniDOS's |DRIVE (it pads
   names to 6). UniDOS's display, not cyborgpi - shorter names (GFX, STREAM) would get round it,
   but change what programs type.
-- LOAD "SPEECH:" and LOAD "DFA:" (a device, no file name) give no error and an empty program.
+- LOAD "SPCH:" and LOAD "DFA:" (a device, no file name) give no error and an empty program.
   Check what BASIC 1.1 does; LOAD of a device should most likely fail ("file not found").
 - PI: a timeout when the CPLink is there but the Pi isn't answering.
 - streamer_test.py: its files are still named GRAPHICS/V9990/PATTERNS and GAMES/TERRASTR/...
   (names only; the CAT checks pass since the store's `fmt=cpc` listing, Cyborg Pi 20261203-2).
   Rename them to a game's folder (BALLS/R/...) when the test is next worked on.
 - The file names: src/streamer.asm, test/streamer_test.py, docs/streamer.md, docs/streamer-rom.md
-  still carry the old name; the device STREAMER: too (programs and BASIC5 open it by that name).
+  still carry the old name; the device STRM: too (programs and BASIC5 open it by that name).
 
 ## BASIC5
 
